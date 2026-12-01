@@ -353,6 +353,20 @@ export const styles = StyleSheet.create({
     fontSize: 14.4,
     color: "#1E1E1E",
   },
+  findOrderButton: {
+    marginTop: 24,
+    minHeight: 48,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    backgroundColor: "#087434",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  findOrderButtonText: {
+    fontFamily: "StackSansHeadline_700Bold",
+    fontSize: 14.4,
+    color: "#FFFFFF",
+  },
   cancelModalButtonPrimary: {
     flex: 1,
     minHeight: 48,

@@ -150,6 +150,7 @@ export const en = {
   "delivery.cancelNetworkFailed": "Could not cancel the delivery. Check your connection and try again.",
   "delivery.noActiveTitle": "No Active Delivery",
   "delivery.noActiveBody": "Accept an order from the Home tab to start a delivery.",
+  "delivery.findOrder": "Find an order",
   "delivery.itemsToCollect": "ITEMS TO COLLECT",
   "delivery.markItem": "Mark item collected: {item}",
   "delivery.producePhotoA11y": "Take photo of produce at pickup",

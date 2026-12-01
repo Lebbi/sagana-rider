@@ -2,6 +2,7 @@ import { IconTheme, MaterialIcons } from "@/constants/IconTheme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { styles } from "@/features/riders/presentation/styles/ActiveDeliveryPage.styles";
 import { SaganaImage } from "@/components/ui/SaganaImage";
+import { SaganaPressable } from "@/components/ui/SaganaPressable";
 import * as ImagePicker from "expo-image-picker";
 import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
@@ -657,6 +658,13 @@ export default function ActiveDeliveryPage() {
             <Text style={{ marginTop: 8, fontSize: 14.4, color: "#7A7A7A", textAlign: "center" }}>
               {t("delivery.noActiveBody")}
             </Text>
+            <SaganaPressable
+              style={styles.findOrderButton}
+              onPress={() => router.replace("/tabs" as never)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.findOrderButtonText}>{t("delivery.findOrder")}</Text>
+            </SaganaPressable>
           </View>
         </SafeAreaView>
       </View>

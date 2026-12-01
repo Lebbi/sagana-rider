@@ -152,6 +152,7 @@ export const tl: Translation = {
   "delivery.cancelNetworkFailed": "Hindi ma-cancel ang delivery. I-check ang connection mo at subukan ulit.",
   "delivery.noActiveTitle": "Walang Active na Delivery",
   "delivery.noActiveBody": "Mag-accept ng order sa Home tab para magsimula ng delivery.",
+  "delivery.findOrder": "Maghanap ng order",
   "delivery.itemsToCollect": "MGA ITEM NA KUKUNIN",
   "delivery.markItem": "I-mark na nakuha: {item}",
   "delivery.producePhotoA11y": "Kunan ng photo ang produce sa pickup",

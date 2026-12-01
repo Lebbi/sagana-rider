@@ -24,8 +24,10 @@ import { secureStorage } from "../utils/secureStorage";
 const AUTH_TOKEN_KEY = "auth_token";
 const AUTH_EXPIRES_KEY = "auth_token_expires_at";
 
+const PRODUCTION_API_URL = "https://sagana-api.onrender.com/api";
+
 // Function to get the API base URL
-function getBaseUrl() {
+export function getBaseUrl(isDev: boolean = __DEV__) {
   // Priority 1: Check for environment variable (for EAS builds and testing)
   const envUrl =
     process.env.EXPO_PUBLIC_API_URL || process.env.REACT_APP_API_URL;
@@ -40,8 +42,15 @@ function getBaseUrl() {
     }
   }
 
-  // Priority 2: Local Docker backend (default for development)
-  return "http://localhost:8000/api";
+  // Priority 2: Local Docker backend, development only
+  if (isDev) return "http://localhost:8000/api";
+
+  // A release bundle without the variable (an OTA published without it, OPS-38)
+  // must still reach the server: a phone can never reach its own localhost.
+  console.warn(
+    `[API] EXPO_PUBLIC_API_URL is missing in a release bundle; using ${PRODUCTION_API_URL}`,
+  );
+  return PRODUCTION_API_URL;
 }
 
 const resolvedBaseUrl = getBaseUrl();
