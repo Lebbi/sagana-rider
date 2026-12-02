@@ -24,10 +24,13 @@ import { UserProvider, useUser } from "@/context/UserContext";
 import { loadLanguage } from "@/lib/i18n";
 import { initSentry, setSentryUser } from "@/lib/sentry";
 import { configureNotifications } from "@/lib/notifications";
+import { installTextScaling, loadTextSize } from "@/lib/textSize";
 import Toast from "react-native-toast-message";
 
 // Before any render, so errors during app boot are reported too.
 initSentry();
+// APP-122: before the first screen renders, so every Text follows the Text size setting.
+installTextScaling();
 
 /** Keeps the crash-report user id in step with the signed-in user. */
 function SentryUserTag() {
@@ -77,7 +80,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     configureNotifications();
-    loadLanguage().finally(() => setLanguageLoaded(true));
+    Promise.all([loadLanguage(), loadTextSize()]).finally(() => setLanguageLoaded(true));
   }, []);
 
   useEffect(() => {

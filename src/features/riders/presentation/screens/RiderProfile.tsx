@@ -24,11 +24,7 @@ import { useColors } from "@/hooks/useColors";
 import { useUser } from "@/context/UserContext";
 import { LANGUAGES, getLanguage, setLanguage, t, useT, type TextKey } from "@/lib/i18n";
 import { getRiderProfile, updateRiderProfile, type RiderProfileData, type VehicleType } from "@/lib/riderProfileApi";
-
-interface SelectionOption {
-  id: string;
-  label: TextKey;
-}
+import { setTextSize, useTextSize, type TextSize } from "@/lib/textSize";
 
 interface RiderVehicle {
   id: string;
@@ -40,11 +36,18 @@ interface RiderVehicle {
 const PROFILE_IMAGE = require("@/assets/images/default-avatar.png");
 const SAGANA_LOGO = require("@/assets/branding/sagana-wordform-logo.png");
 
-const TEXT_SIZE_OPTIONS: SelectionOption[] = [
-  { id: "small", label: "textSize.small" },
-  { id: "medium", label: "textSize.medium" },
+// APP-122: saved on the phone and applied app-wide by lib/textSize.
+const TEXT_SIZE_OPTIONS: { id: TextSize; label: TextKey }[] = [
+  { id: "normal", label: "textSize.normal" },
   { id: "large", label: "textSize.large" },
-  { id: "extra-large", label: "textSize.extraLarge" },
+  { id: "larger", label: "textSize.larger" },
+];
+
+/** Rider alerts are never muted by the server (APP-119), so Notifications explains instead of offering switches. */
+const ACCOUNT_ROWS: { label: TextKey; icon: keyof typeof MaterialIcons.glyphMap; route?: string }[] = [
+  { label: "account.changePassword", icon: IconTheme.lock, route: "/account/password" },
+  { label: "profile.notifications", icon: IconTheme.bell },
+  { label: "messages.myReports", icon: IconTheme.message, route: "/account/reports" },
 ];
 
 const VEHICLE_LABELS: Record<VehicleType, TextKey> = {
@@ -99,7 +102,7 @@ export default function RiderProfile() {
   const language = getLanguage();
 
   const [activeVehicleIndex, setActiveVehicleIndex] = useState(0);
-  const [selectedTextSize, setSelectedTextSize] = useState<TextKey>("textSize.medium");
+  const textSize = useTextSize();
   const [isLanguageModalVisible, setIsLanguageModalVisible] = useState(false);
   const [isTextSizeModalVisible, setIsTextSizeModalVisible] = useState(false);
   const [profileData, setProfileData] = useState<RiderProfileData | null>(null);
@@ -399,12 +402,42 @@ export default function RiderProfile() {
                 </View>
                 <Text style={styles.settingLabel}>{t("profile.textSize")}</Text>
               </View>
-              <MaterialIcons
-                name={IconTheme.chevronRight}
-                size={14}
-                color={colors.textSubtle}
-              />
+              <View style={styles.settingRight}>
+                <Text style={styles.settingValue}>
+                  {t(TEXT_SIZE_OPTIONS.find((option) => option.id === textSize)?.label ?? "textSize.normal")}
+                </Text>
+                <MaterialIcons
+                  name={IconTheme.chevronRight}
+                  size={14}
+                  color={colors.textSubtle}
+                />
+              </View>
             </TouchableOpacity>
+            {/* APP-118 to 120. Placed here, away from the rows APPFIX removed (rd/qa-dec2), so the branches merge cleanly. */}
+            {ACCOUNT_ROWS.map((row) => (
+              <TouchableOpacity
+                key={row.label}
+                style={styles.settingRow}
+                onPress={() =>
+                  row.route
+                    ? router.push(row.route as never)
+                    : Alert.alert(t("profile.notifications"), t("account.riderNotifAlwaysOn"))
+                }
+                accessibilityRole="button"
+                accessibilityLabel={t(row.label)}
+              >
+                <View style={styles.settingLeft}>
+                  <View style={styles.settingIconCircle}>
+                    <MaterialIcons name={row.icon} size={15} color={colors.success} />
+                  </View>
+                  <Text style={styles.settingLabel}>{t(row.label)}</Text>
+                </View>
+                <View style={styles.settingRight}>
+                  {row.route ? null : <Text style={styles.settingValue}>{t("account.notifLocked")}</Text>}
+                  <MaterialIcons name={IconTheme.chevronRight} size={14} color={colors.textSubtle} />
+                </View>
+              </TouchableOpacity>
+            ))}
           </View>
 
           <View style={styles.sectionCard}>
@@ -587,7 +620,7 @@ export default function RiderProfile() {
             <Text style={styles.modalTitle}>{t("profile.chooseTextSize")}</Text>
             <View style={styles.modalOptionsList}>
               {TEXT_SIZE_OPTIONS.map((option, index) => {
-                const isSelected = selectedTextSize === option.label;
+                const isSelected = textSize === option.id;
                 const isLastItem = index === TEXT_SIZE_OPTIONS.length - 1;
                 return (
                   <TouchableOpacity
@@ -597,7 +630,7 @@ export default function RiderProfile() {
                       isLastItem ? styles.modalOptionRowLast : null,
                     ]}
                     onPress={() => {
-                      setSelectedTextSize(option.label);
+                      void setTextSize(option.id);
                       setIsTextSizeModalVisible(false);
                     }}
                     accessibilityRole="button"

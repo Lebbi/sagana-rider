@@ -22,3 +22,14 @@ describe("pushTarget", () => {
     },
   );
 });
+
+describe("ticket_reply (APP-120)", () => {
+  it("opens the report thread from ticket_id or redirect_params", () => {
+    expect(pushTarget({ type: "ticket_reply", ticket_id: 5, redirect_params: { ticketId: 5 } })).toBe("/account/reports/5");
+    expect(pushTarget({ type: "ticket_reply", redirect_params: { ticketId: 7 } })).toBe("/account/reports/7");
+  });
+
+  it("falls back to My reports without an id", () => {
+    expect(pushTarget({ type: "ticket_reply" })).toBe("/account/reports");
+  });
+});
