@@ -71,6 +71,13 @@ jest.mock("@/lib/riderOrdersApi", () => ({
 }));
 jest.mock("@/lib/permissionAsk", () => ({
   askRiderPermissions: () => mockAskRiderPermissions(),
+  // Location is missing: the banner shows whenever the rider is On Duty.
+  readRiderPermissions: async () => ({
+    notifications: { granted: true, canAskAgain: true },
+    location: { granted: false, canAskAgain: true },
+  }),
+  permissionBanner: (onDuty: boolean) => (onDuty ? "allow" : null),
+  allowRiderPermissions: jest.fn(),
 }));
 jest.mock("@/lib/riderSettingsApi", () => ({
   getRiderSettings: () => mockGetRiderSettings(),
@@ -78,6 +85,7 @@ jest.mock("@/lib/riderSettingsApi", () => ({
 }));
 
 import HomeScreen, { ORDER_POLL_MS } from "../index";
+import { PermissionBanner } from "@/features/riders/presentation/components/PermissionBanner";
 
 const flush = () =>
   act(async () => {
@@ -119,25 +127,23 @@ describe("home screen order fetching", () => {
   }, 20000);
 });
 
-describe("permission ask at Home load (RID-48)", () => {
+describe("permission banner at Home load (RID-50)", () => {
   beforeEach(() => {
     mockAskRiderPermissions.mockClear();
   });
 
-  it.each([
-    [true, 1],
-    [false, 0],
-  ])("rider restored On Duty = %s asks %i time(s)", async (isOnline, times) => {
-    mockGetRiderSettings.mockResolvedValueOnce({ autoAccept: false, isOnline });
+  // The mocked context keeps the rider On Duty; permissionBanner's own cases are in lib/__tests__/permissionAsk.test.ts.
+  it("On Duty with location missing shows the banner and no prompt", async () => {
     let tree!: ReturnType<typeof create>;
     await act(async () => {
       tree = create(<HomeScreen />);
     });
     await flush();
+    expect(tree.root.findAllByType(PermissionBanner)).toHaveLength(1);
     await act(async () => {
       tree.unmount();
     });
-    expect(mockAskRiderPermissions).toHaveBeenCalledTimes(times);
+    expect(mockAskRiderPermissions).not.toHaveBeenCalled();
   }, 20000);
 });
 

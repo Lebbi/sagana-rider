@@ -121,11 +121,11 @@ describe("delivery chat", () => {
     expect(input(tree)).toBeDefined();
   });
 
-  it("polls every 4 s for messages after the newest one held", async () => {
+  it("polls every 2 s for messages (APP-115 e) after the newest one held", async () => {
     mockList.mockResolvedValueOnce({ messages: [msg(4, 3, "Hi")], meta: { readOnly: false } });
     const tree = await render();
     mockList.mockResolvedValueOnce({ messages: [msg(5, 3, "Gate is blue")], meta: { readOnly: false } });
-    await tick(3999);
+    await tick(1999);
     expect(mockList).toHaveBeenCalledTimes(1);
     await tick(1);
     expect(mockList).toHaveBeenLastCalledWith(55, 4);
