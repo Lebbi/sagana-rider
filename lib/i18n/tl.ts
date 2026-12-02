@@ -490,7 +490,7 @@ export const tl: Translation = {
   "account.notifLocked": "Laging naka-on",
   "messages.myReports": "Mga report ko",
   "messages.loadFailed": "Hindi ma-load. I-tap para subukan ulit.",
-  "messages.noReports": "Wala ka pang report. Gamitin ang Mag-report ng problema sa profile mo para magpadala.",
+  "messages.noReports": "Wala ka pang report. Dito lalabas ang mga sagot ng Sagana support.",
   "messages.statusOpen": "Naghihintay sa support",
   "messages.statusInProgress": "Inaasikaso na ng support",
   "messages.statusResolved": "Naayos na",

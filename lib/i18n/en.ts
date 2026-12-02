@@ -488,7 +488,7 @@ export const en = {
   "account.notifLocked": "Always on",
   "messages.myReports": "My reports",
   "messages.loadFailed": "Couldn't load. Tap to try again.",
-  "messages.noReports": "No reports yet. Use Report a problem in your profile to send one.",
+  "messages.noReports": "No reports yet. Replies from Sagana support show here.",
   "messages.statusOpen": "Waiting for support",
   "messages.statusInProgress": "Support is on it",
   "messages.statusResolved": "Resolved",

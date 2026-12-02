@@ -79,6 +79,10 @@ export function installTextScaling() {
     require("react-native/Libraries/Components/TextInput/TextInput"),
   ];
   for (const mod of modules) {
-    if (!mod.default.__textSize) mod.default = scaled(mod.default);
+    try {
+      if (!mod.default.__textSize) mod.default = scaled(mod.default);
+    } catch {
+      // A read-only export means no scaling, never a crash at start.
+    }
   }
 }
