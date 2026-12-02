@@ -26,6 +26,7 @@ import { useUser } from "@/context/UserContext";
 import { styles } from "@/features/riders/presentation/styles/DeliveryChatPage.styles";
 import { usePollWhileActive } from "@/hooks/usePollWhileActive";
 import { latestMessageId, mergeMessages, type ChatMessage } from "@/lib/chatMessages";
+import { useAndroidKeyboardHeight } from "@/hooks/useAndroidKeyboardHeight";
 import { useT } from "@/lib/i18n";
 import {
   conflictMessage,
@@ -37,7 +38,8 @@ import {
   type DeliveryChatWith,
 } from "@/lib/riderChatApi";
 
-const CHAT_POLL_INTERVAL_MS = 4000;
+/** An open chat polls every 2 s (owner, APP-115: free option, no Reverb); usePollWhileActive stops it in the background. */
+export const CHAT_POLL_INTERVAL_MS = 2000;
 
 type Load =
   | { kind: "loading" }
@@ -63,6 +65,7 @@ export default function DeliveryChatPage() {
 function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWith | null }) {
   const router = useRouter();
   const t = useT();
+  const keyboardHeight = useAndroidKeyboardHeight();
   const { user } = useUser();
   const valid = orderId > 0 && withWhom !== null;
 
@@ -181,8 +184,9 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
   return (
     <View style={styles.screen}>
       <SafeAreaView style={styles.flex} edges={["top", "left", "right", "bottom"]}>
+        {/* Android: SafeAreaView already adds the bottom inset, so the keyboard height alone lifts the input (APP-115 c). */}
         <KeyboardAvoidingView
-          style={styles.flex}
+          style={[styles.flex, { paddingBottom: keyboardHeight }]}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View style={styles.header}>

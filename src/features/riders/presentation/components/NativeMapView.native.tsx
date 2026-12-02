@@ -16,7 +16,7 @@
  *
  *   - With Google Maps API key (standalone builds with key injected via
  *     config plugin): native react-native-maps MapView with Google Maps.
- *     The key is read from Constants.extra.googleMapsApiKey, which is
+ *     The key is read from the build's own extra.googleMapsApiKey, which is
  *     injected by plugins/withGoogleMapsKey.js at build time.
  */
 
@@ -28,19 +28,15 @@ import SimpleMapFallback from "@/features/riders/presentation/components/SimpleM
 import { hasGoogleServices } from "@/lib/googleServices";
 import { DEFAULT_MAP_CENTER } from "@/lib/mapTiles";
 import type { GeoPoint, RouteResponse } from "@/types/maps";
-import Constants from "expo-constants";
+import { buildHasGoogleMapsKey } from "@/lib/maps/googleMapsKey";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT, type Region } from "react-native-maps";
 
-// Read the Google Maps API key from the config plugin's output.
-// The key is injected at build time into Constants.extra.googleMapsApiKey
-// by plugins/withGoogleMapsKey.js (which reads the EAS secret).
-// This avoids relying on process.env, which EAS Secrets does not populate
-// for the JS bundle.
-const GOOGLE_MAPS_API_KEY =
-  Constants.expoConfig?.extra?.googleMapsApiKey ?? "";
-const USE_NATIVE_MAP = !!GOOGLE_MAPS_API_KEY && hasGoogleServices;
+// plugins/withGoogleMapsKey.js puts the key in AndroidManifest.xml and in
+// extra.googleMapsApiKey. Read from the installed build's own config, so an
+// OTA can't switch the Google map off (OPS-39).
+const USE_NATIVE_MAP = buildHasGoogleMapsKey() && hasGoogleServices;
 
 interface NativeMapViewProps {
   route: RouteResponse | null;
