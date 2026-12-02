@@ -1,6 +1,5 @@
 // APP-118 Change password and APP-120 My reports for the Rider app. Routes in app/account/.
-import { useFocusEffect } from "@react-navigation/native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
