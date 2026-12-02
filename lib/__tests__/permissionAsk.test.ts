@@ -4,7 +4,13 @@ import * as Location from "expo-location";
 import { Alert, Linking } from "react-native";
 
 import { getNotificationPermission, registerPush, registerPushIfNew } from "../notifications";
-import { ASK_AGAIN_AFTER_MS, askRiderPermissions, isAskDue } from "../permissionAsk";
+import {
+  ASK_AGAIN_AFTER_MS,
+  allowRiderPermissions,
+  askRiderPermissions,
+  isAskDue,
+  permissionBanner,
+} from "../permissionAsk";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -80,5 +86,38 @@ describe("askRiderPermissions", () => {
     expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
     expect(registerPush).toHaveBeenCalledWith(true);
     expect(Linking.openSettings).toHaveBeenCalled();
+  });
+});
+
+describe("RID-50", () => {
+  it("Allow does not start the day-long wait, so a later system no is asked again", async () => {
+    await askRiderPermissions();
+    await askRiderPermissions();
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
+  });
+
+  const ok = { granted: true, canAskAgain: true };
+  const askable = { granted: false, canAskAgain: true };
+  const blocked = { granted: false, canAskAgain: false };
+
+  it("shows the banner only On Duty with something missing", () => {
+    expect(permissionBanner(false, askable, askable)).toBeNull();
+    expect(permissionBanner(true, ok, ok)).toBeNull();
+    expect(permissionBanner(true, askable, ok)).toBe("allow");
+    expect(permissionBanner(true, ok, askable)).toBe("allow");
+  });
+
+  it("offers Open settings once Android can no longer ask", () => {
+    expect(permissionBanner(true, blocked, ok)).toBe("settings");
+    expect(permissionBanner(true, askable, blocked)).toBe("settings");
+  });
+
+  it("the banner button asks, or opens Settings", async () => {
+    expect(await allowRiderPermissions("allow")).toBe(true);
+    expect(registerPush).toHaveBeenCalledWith(true);
+    expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalled();
+    expect(await allowRiderPermissions("settings")).toBe(true);
+    expect(Linking.openSettings).toHaveBeenCalled();
+    expect(await allowRiderPermissions(null)).toBe(false);
   });
 });

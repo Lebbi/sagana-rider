@@ -28,7 +28,14 @@ import { t, useT } from "@/lib/i18n";
 import { homeAvailableEmptyState } from "@/lib/riderEmptyStates";
 import { DEFAULT_MAP_CENTER } from "@/lib/mapTiles";
 import { acceptOrder, getRiderOrders } from "@/lib/riderOrdersApi";
-import { askRiderPermissions } from "@/lib/permissionAsk";
+import {
+  allowRiderPermissions,
+  askRiderPermissions,
+  permissionBanner,
+  readRiderPermissions,
+  type PermissionBanner as PermissionBannerKind,
+} from "@/lib/permissionAsk";
+import { PermissionBanner } from "@/features/riders/presentation/components/PermissionBanner";
 import { getRiderSettings, updateRiderSettings } from "@/lib/riderSettingsApi";
 import { handleApiError, handleApiSuccess } from "@/utils/errorHandler";
 import type { GeoPoint, RiderOrder } from "@/types/maps";
@@ -300,12 +307,6 @@ export default function DriverHomepageScreen() {
     }
   }, [fetchOrders, refreshLocation]);
 
-  // A ref so the settings effect below doesn't rerun when this changes identity.
-  const refreshLocationRef = useRef(refreshLocation);
-  useEffect(() => {
-    refreshLocationRef.current = refreshLocation;
-  }, [refreshLocation]);
-
   // Fetch rider settings on mount — sync into the shared context so the
   // auto-accept engine picks them up. Then fetch orders with correct isOnDuty.
   useEffect(() => {
@@ -316,12 +317,6 @@ export default function DriverHomepageScreen() {
         if (!mounted) return;
         setAutoAcceptEnabled(settings.autoAccept);
         setIsOnline(settings.isOnline);
-        // Already On Duty when the app opens: ask now, as switching On Duty would (RID-48).
-        if (settings.isOnline) {
-          void askRiderPermissions().then((allowed) => {
-            if (allowed && mounted) void refreshLocationRef.current();
-          });
-        }
         // Fetch orders AFTER settings are loaded so isOnDuty is correct for backend filtering
         await fetchOrders();
       } catch (e) {
@@ -354,6 +349,34 @@ export default function DriverHomepageScreen() {
       };
     }, [fetchOrders]),
   );
+
+  // RID-50: while On Duty without notifications or location, Home keeps a banner
+  // (replaces the once-a-day prompt on open). Rechecked on focus, on return from
+  // Settings and when duty changes.
+  const [banner, setBanner] = useState<PermissionBannerKind>(null);
+  const refreshBanner = useCallback(async () => {
+    try {
+      const p = await readRiderPermissions();
+      setBanner(permissionBanner(isOnDuty, p.notifications, p.location));
+    } catch {
+      setBanner(null);
+    }
+  }, [isOnDuty]);
+  useFocusEffect(
+    useCallback(() => {
+      void refreshBanner();
+      const sub = AppState.addEventListener("change", (state) => {
+        if (state === "active") void refreshBanner();
+      });
+      return () => sub.remove();
+    }, [refreshBanner]),
+  );
+  const handleBannerPress = useCallback(async () => {
+    if (await allowRiderPermissions(banner)) {
+      void refreshLocation();
+      void refreshBanner();
+    }
+  }, [banner, refreshBanner, refreshLocation]);
 
   // Also refetch when on-duty status changes (e.g., rider toggles the switch)
   useEffect(() => {
@@ -428,12 +451,7 @@ export default function DriverHomepageScreen() {
   const handleToggleDuty = useCallback(
     async (value: boolean) => {
       setIsOnline(value);
-      // Going On Duty is when push and GPS start to matter (RID-48).
-      if (value) {
-        void askRiderPermissions().then((allowed) => {
-          if (allowed) void refreshLocation();
-        });
-      }
+      // Going On Duty shows the permission banner when something is missing (RID-50).
       try {
         await updateRiderSettings({ isOnline: value });
         // Refetch orders when duty status changes - backend may show/hide searching orders
@@ -445,7 +463,7 @@ export default function DriverHomepageScreen() {
         setIsOnline(!value);
       }
     },
-    [setIsOnline, fetchOrders, refreshLocation],
+    [setIsOnline, fetchOrders],
   );
 
   // Destination for the mini-map — from the active order, or null when idle.
@@ -512,6 +530,8 @@ export default function DriverHomepageScreen() {
               />
             </View>
           </View>
+
+          {banner ? <PermissionBanner kind={banner} onPress={() => void handleBannerPress()} /> : null}
 
           {/* Auto-accept toggle */}
           <View style={styles.autoAcceptRow}>

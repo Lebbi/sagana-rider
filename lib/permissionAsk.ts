@@ -52,11 +52,14 @@ export async function askRiderPermissions(): Promise<boolean> {
 
     const last = Number(await AsyncStorage.getItem(LAST_ASKED_KEY)) || null;
     if (!isAskDue(last, Date.now())) return false;
-    await AsyncStorage.setItem(LAST_ASKED_KEY, String(Date.now()));
 
     const notificationsBlocked = !notifications.granted && !notifications.canAskAgain;
     const locationBlocked = needsLocation && location.canAskAgain === false;
-    if (!(await explain(notificationsBlocked || locationBlocked))) return false;
+    if (!(await explain(notificationsBlocked || locationBlocked))) {
+      // Only a "Not now" holds the explanation back, not a prompt that never showed (RID-50).
+      await AsyncStorage.setItem(LAST_ASKED_KEY, String(Date.now()));
+      return false;
+    }
 
     if (!notifications.granted && !notificationsBlocked) await registerPush(true);
     if (needsLocation && !locationBlocked) await Location.requestForegroundPermissionsAsync();
@@ -66,5 +69,52 @@ export async function askRiderPermissions(): Promise<boolean> {
     return false;
   } finally {
     asking = false;
+  }
+}
+
+/** What the Home banner offers while On Duty (RID-50): nothing, the system prompts, or Settings after a permanent "no". */
+export type PermissionBanner = "allow" | "settings" | null;
+
+export function permissionBanner(
+  onDuty: boolean,
+  notifications: { granted: boolean; canAskAgain: boolean },
+  location: { granted: boolean; canAskAgain: boolean },
+): PermissionBanner {
+  if (!onDuty || (notifications.granted && location.granted)) return null;
+  const blocked =
+    (!notifications.granted && !notifications.canAskAgain) ||
+    (!location.granted && !location.canAskAgain);
+  return blocked ? "settings" : "allow";
+}
+
+export async function readRiderPermissions(): Promise<{
+  notifications: { granted: boolean; canAskAgain: boolean };
+  location: { granted: boolean; canAskAgain: boolean };
+}> {
+  const notifications = await getNotificationPermission();
+  const location = await Location.getForegroundPermissionsAsync();
+  return {
+    notifications,
+    location: {
+      granted: location.status === Location.PermissionStatus.GRANTED,
+      canAskAgain: location.canAskAgain !== false,
+    },
+  };
+}
+
+/** The banner's button: the system prompts for what Android can still ask, else Settings. Returns true when anything was asked. */
+export async function allowRiderPermissions(banner: PermissionBanner): Promise<boolean> {
+  if (!banner) return false;
+  try {
+    if (banner === "settings") {
+      await Linking.openSettings().catch(() => {});
+      return true;
+    }
+    const { notifications, location } = await readRiderPermissions();
+    if (!notifications.granted) await registerPush(true);
+    if (!location.granted) await Location.requestForegroundPermissionsAsync();
+    return true;
+  } catch {
+    return false;
   }
 }
