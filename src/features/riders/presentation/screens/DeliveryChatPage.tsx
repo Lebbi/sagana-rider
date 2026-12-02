@@ -18,7 +18,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { showSaganaToast } from "@/components/ui/saganaToastConfig";
 import { IconTheme, MaterialIcons } from "@/constants/IconTheme";
@@ -26,7 +26,7 @@ import { useUser } from "@/context/UserContext";
 import { styles } from "@/features/riders/presentation/styles/DeliveryChatPage.styles";
 import { usePollWhileActive } from "@/hooks/usePollWhileActive";
 import { latestMessageId, mergeMessages, type ChatMessage } from "@/lib/chatMessages";
-import { useAndroidKeyboardHeight } from "@/hooks/useAndroidKeyboardHeight";
+import { useAndroidKeyboardLift } from "@/hooks/useAndroidKeyboardLift";
 import { useT } from "@/lib/i18n";
 import {
   conflictMessage,
@@ -65,7 +65,10 @@ export default function DeliveryChatPage() {
 function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWith | null }) {
   const router = useRouter();
   const t = useT();
-  const keyboardHeight = useAndroidKeyboardHeight();
+  const insets = useSafeAreaInsets();
+  const rootRef = useRef<View>(null);
+  // The root runs to the screen bottom and pads the nav bar itself, so the input needs the rest.
+  const keyboardLift = Math.max(0, useAndroidKeyboardLift(rootRef) - insets.bottom);
   const { user } = useUser();
   const valid = orderId > 0 && withWhom !== null;
 
@@ -183,10 +186,10 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
 
   return (
     <View style={styles.screen}>
-      <SafeAreaView style={styles.flex} edges={["top", "left", "right", "bottom"]}>
-        {/* Android: SafeAreaView already adds the bottom inset, so the keyboard height alone lifts the input (APP-115 c). */}
+      <SafeAreaView ref={rootRef} style={styles.flex} edges={["top", "left", "right", "bottom"]}>
+        {/* Android: lifted by useAndroidKeyboardLift instead (APP-115 c). */}
         <KeyboardAvoidingView
-          style={[styles.flex, { paddingBottom: keyboardHeight }]}
+          style={[styles.flex, { paddingBottom: keyboardLift }]}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View style={styles.header}>
