@@ -29,6 +29,7 @@ describe("text size", () => {
     expect(scaledTextStyle(styles.title, 1)).toBeNull();
     expect(scaledTextStyle(styles.title, 1.3)).toEqual({ fontSize: 26, lineHeight: 33.800000000000004 });
     expect(scaledTextStyle([{ color: "red" }], 1.3)).toBeNull();
+    expect(scaledTextStyle({ fontSize: 17, height: 20 }, 1.3)).toBeNull(); // fixed box: would clip
     expect(scaledTextStyle([{ fontSize: 10 }, { fontSize: 12 }], 1.15)).toEqual({ fontSize: 13.799999999999999 });
   });
 

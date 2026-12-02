@@ -108,7 +108,7 @@ export const stylesFactory = (colors: ReturnType<typeof useColors>) =>
       position: "absolute",
       top: 10,
       right: 12,
-      height: 22,
+      minHeight: 22, // grows with Text size (APP-122)
       borderRadius: 11,
       backgroundColor: colors.backgroundTint,
       justifyContent: "center",

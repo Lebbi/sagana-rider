@@ -41,11 +41,14 @@ function subscribe(listener: () => void) {
 
 export const useTextSize = () => useSyncExternalStore(subscribe, getTextSize, getTextSize);
 
-/** The style to lay over `style`, or null when nothing changes. Only sizes the screen set are scaled; nested text inherits its parent's. */
+/**
+ * The style to lay over `style`, or null when nothing changes. Only sizes the screen set are scaled; nested text inherits its parent's.
+ * A text or input box with a fixed `height` keeps its size, so its text can't be cut off.
+ */
 export function scaledTextStyle(style: StyleProp<TextStyle>, factor: number): TextStyle | null {
   if (factor === 1) return null;
   const flat = StyleSheet.flatten(style);
-  if (!flat) return null;
+  if (!flat || typeof flat.height === "number") return null;
   const extra: TextStyle = {};
   if (typeof flat.fontSize === "number") extra.fontSize = flat.fontSize * factor;
   if (typeof flat.lineHeight === "number") extra.lineHeight = flat.lineHeight * factor;

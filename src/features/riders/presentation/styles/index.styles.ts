@@ -270,7 +270,7 @@ export const stylesFactory = (colors: ReturnType<typeof useColors>) =>
       alignItems: "center",
     },
     ctaPill: {
-      height: 24,
+      minHeight: 24, // grows with Text size (APP-122)
       borderRadius: 20,
       alignItems: "center",
       justifyContent: "center",
