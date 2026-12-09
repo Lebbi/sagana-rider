@@ -97,7 +97,10 @@ export default function EditProfilePage() {
       Alert.alert(t("editProfile.required"), t("editProfile.nameEmpty"));
       return;
     }
-    const phone = phoneNumber.trim() ? parsePhilippineMobile(phoneNumber) : null;
+    // Only a phone the rider edited is checked; an old stored number in another format still saves.
+    const storedPhone = profile?.phone_number ?? "";
+    const phoneEdited = phoneNumber.trim() !== tidyPhilippineMobile(storedPhone).trim();
+    const phone = phoneNumber.trim() && phoneEdited ? parsePhilippineMobile(phoneNumber) : null;
     if (phone?.error) {
       Alert.alert(t("editProfile.phone"), t(PH_MOBILE_ERROR_KEY[phone.error]));
       return;
@@ -106,7 +109,7 @@ export default function EditProfilePage() {
     try {
       const updated = await updateRiderProfile({
         name: name.trim(),
-        phone_number: phone?.national ? toPhilippineMobileE164(phone.national) : null,
+        phone_number: phone?.national ? toPhilippineMobileE164(phone.national) : phoneEdited ? null : storedPhone || null,
         vehicle_type: vehicleType,
         vehicle_plate_number: plateNumber.trim() || null,
         license_number: licenseNumber.trim() || null,
