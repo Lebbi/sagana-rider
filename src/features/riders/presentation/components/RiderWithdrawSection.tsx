@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import {
+  Animated,
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
@@ -23,6 +24,7 @@ import {
   type WithdrawalStatus,
   type WithdrawForm,
 } from "@/lib/riderWithdrawal";
+import { SheetHandle, useSheetDrag } from "@/components/ui/SheetHandle";
 
 const STATUS_TEXT: Record<WithdrawalStatus, TextKey> = {
   pending: "wallet.statusPending",
@@ -101,6 +103,7 @@ export function RiderWithdrawSection({ withdrawable, min, withdrawals, formatPes
     </View>
   );
 
+  const sheetDrag = useSheetDrag(() => setIsOpen(false), { visible: isOpen, canDismiss: !submitting });
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{t("wallet.withdrawals")}</Text>
@@ -138,9 +141,10 @@ export function RiderWithdrawSection({ withdrawable, min, withdrawals, formatPes
         ))
       )}
 
-      <Modal visible={isOpen} transparent animationType="fade" onRequestClose={() => !submitting && setIsOpen(false)}>
+      <Modal visible={isOpen} transparent animationType={sheetDrag.reduceMotion ? "none" : "fade"} onRequestClose={() => !submitting && setIsOpen(false)}>
         <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <View style={styles.sheet}>
+          <Animated.View onLayout={sheetDrag.onLayout} style={[styles.sheet, sheetDrag.sheetStyle]}>
+            <SheetHandle panHandlers={sheetDrag.panHandlers} />
             <Text style={styles.sheetTitle}>{t("wallet.withdrawButton")}</Text>
             <Text style={styles.muted}>{t("wallet.withdrawable", { amount: formatPeso(withdrawable) })}</Text>
             {field("amount", t("wallet.amountLabel", { amount: formatPeso(min) }), { keyboardType: "decimal-pad" })}
@@ -171,7 +175,7 @@ export function RiderWithdrawSection({ withdrawable, min, withdrawals, formatPes
             >
               <Text style={styles.cancelText}>{t("common.cancel")}</Text>
             </Pressable>
-          </View>
+          </Animated.View>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -192,7 +196,7 @@ const stylesFactory = (colors: ReturnType<typeof useColors>) =>
     paid: { color: colors.success },
     failed: { color: colors.error },
     backdrop: { flex: 1, justifyContent: "center", paddingHorizontal: 20, backgroundColor: "rgba(0,0,0,0.4)" },
-    sheet: { backgroundColor: colors.white, borderRadius: 16, padding: 20, gap: 10 },
+    sheet: { backgroundColor: colors.white, borderRadius: 16, padding: 20, paddingTop: 4, gap: 10 },
     sheetTitle: { fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, fontSize: 17, color: colors.text, textAlign: "center" },
     field: { gap: 4 },
     label: { fontFamily: fontFamily.medium, fontWeight: fontWeight.medium, fontSize: 13, color: colors.text },

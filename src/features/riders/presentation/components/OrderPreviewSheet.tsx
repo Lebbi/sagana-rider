@@ -8,6 +8,7 @@ import { getDirections } from "@/lib/routingApi";
 import type { GeoPoint, OrderItem, PreciseAddress, RiderOrder, RouteResponse } from "@/types/maps";
 import { useEffect, useMemo, useState } from "react";
 import {
+  Animated,
   ActivityIndicator,
   Modal,
   Pressable,
@@ -18,6 +19,7 @@ import {
   useColorScheme,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SheetHandle, useSheetDrag } from "@/components/ui/SheetHandle";
 
 const GREEN = "#087434";
 const PICKUP = "#396B5C";
@@ -142,8 +144,9 @@ export default function OrderPreviewSheet({
   const destination = delivery ?? pickup;
   const extraStops = pickup && delivery ? [{ point: pickup, type: "pickup" as const }] : undefined;
 
+  const sheetDrag = useSheetDrag(onClose, { canDismiss: !accepting });
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible animationType={sheetDrag.reduceMotion ? "none" : "slide"} onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.screen}>
         <View style={styles.map}>
           <NativeMapView
@@ -173,7 +176,8 @@ export default function OrderPreviewSheet({
           </Pressable>
         </View>
 
-        <View style={[styles.panel, { paddingBottom: 16 + insets.bottom }]}>
+        <Animated.View onLayout={sheetDrag.onLayout} style={[styles.panel, { paddingBottom: 16 + insets.bottom }, sheetDrag.sheetStyle]}>
+          <SheetHandle panHandlers={sheetDrag.panHandlers} />
           <Text style={styles.stopAddress}>{t("common.orderNumber", { number: order.orderNumber })}</Text>
           <View style={styles.panelHeader}>
             <Text style={styles.fare}>{`₱${order.shippingFee.toFixed(2)}`}</Text>
@@ -222,7 +226,7 @@ export default function OrderPreviewSheet({
               <Text style={styles.acceptText}>{t("preview.accept")}</Text>
             )}
           </Pressable>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -263,7 +267,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
-    paddingTop: 18,
+    paddingTop: 4, // SheetHandle adds the top space
     elevation: 12,
     shadowColor: "#000",
     shadowOpacity: 0.12,
