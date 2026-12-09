@@ -42,6 +42,8 @@ export default function RiderWalletPage() {
   const [withdrawals, setWithdrawals] = useState<RiderWithdrawal[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  // A refocus refetch keeps the last figures on screen; skeletons only before the first load.
+  const showSkeleton = isLoading && wallet === null;
   const [isInfoVisible, setIsInfoVisible] = useState(false);
 
   // useFocusEffect re-fetches whenever the rider returns to this tab
@@ -107,7 +109,7 @@ export default function RiderWalletPage() {
         >
           <Text style={styles.sectionHeading}>{t("wallet.thisWeek")}</Text>
           <View style={styles.earningsCard}>
-            {isLoading ? (
+            {showSkeleton ? (
               <View
                 style={styles.chartRow}
                 accessible
@@ -156,7 +158,7 @@ export default function RiderWalletPage() {
 
           <View style={styles.balanceCard}>
             <Text style={styles.balanceLabel}>{t("wallet.available")}</Text>
-            {isLoading ? (
+            {showSkeleton ? (
               <Skeleton width={140} height={32} style={{ marginVertical: 4 }} />
             ) : (
               <Text style={styles.balanceAmount}>
@@ -164,11 +166,11 @@ export default function RiderWalletPage() {
               </Text>
             )}
             <Text style={styles.balanceSubLabel}>
-              {t("wallet.total", { amount: isLoading ? "—" : formatPeso(wallet?.total_earnings ?? 0) })}
+              {t("wallet.total", { amount: showSkeleton ? "—" : formatPeso(wallet?.total_earnings ?? 0) })}
             </Text>
           </View>
 
-          {!isLoading && wallet?.withdrawable !== undefined ? (
+          {!showSkeleton && wallet?.withdrawable !== undefined ? (
             <RiderWithdrawSection
               withdrawable={wallet.withdrawable}
               min={wallet.min_withdraw ?? 100}
@@ -180,7 +182,7 @@ export default function RiderWalletPage() {
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("wallet.recent")}</Text>
-            {isLoading ? (
+            {showSkeleton ? (
               <View style={{ gap: 8 }}>
                 <Skeleton width="70%" height={14} />
                 <Skeleton width="55%" height={14} />

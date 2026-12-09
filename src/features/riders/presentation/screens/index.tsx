@@ -24,6 +24,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { IconTheme, MaterialIcons } from "@/constants/IconTheme";
 import NativeMapView from "@/features/riders/presentation/components/NativeMapView";
 import { useColors } from "@/hooks/useColors";
+import { useDelayedSpinner } from "@/components/ui/DelayedSpinner";
 import { t, useT } from "@/lib/i18n";
 import { homeAvailableEmptyState } from "@/lib/riderEmptyStates";
 import { DEFAULT_MAP_CENTER } from "@/lib/mapTiles";
@@ -246,6 +247,7 @@ export default function DriverHomepageScreen() {
   const [activeOrder, setActiveOrder] = useState<RiderOrder | null>(null);
   const [availableOrders, setAvailableOrders] = useState<RiderOrder[]>([]);
   const [isLoadingOrders, setIsLoadingOrders] = useState(true);
+  const ordersSpinner = useDelayedSpinner(isLoadingOrders);
   const [acceptingOrderId, setAcceptingOrderId] = useState<number | null>(null);
   const [previewOrderId, setPreviewOrderId] = useState<number | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -579,11 +581,11 @@ export default function DriverHomepageScreen() {
 
           <View style={styles.sheet}>
             <Text style={styles.sectionTitle}>{t("home.activeDelivery")}</Text>
-            {isLoadingOrders ? (
+            {ordersSpinner ? (
               <View style={styles.orderCard}>
                 <ActivityIndicator size="small" color={colors.primary} />
               </View>
-            ) : activeCard ? (
+            ) : isLoadingOrders ? null : activeCard ? (
               <DriverOrderCardView
                 order={activeCard}
                 onAccept={handleAcceptOrder}
@@ -599,11 +601,11 @@ export default function DriverHomepageScreen() {
             )}
 
             <Text style={styles.sectionTitleSecondary}>{t("home.availableOrders")}</Text>
-            {isLoadingOrders ? (
+            {ordersSpinner ? (
               <View style={styles.orderCard}>
                 <ActivityIndicator size="small" color={colors.primary} />
               </View>
-            ) : availableCards.length > 0 ? (
+            ) : isLoadingOrders ? null : availableCards.length > 0 ? (
               availableCards.map((card) => (
                 <DriverOrderCardView
                   key={card.id}
