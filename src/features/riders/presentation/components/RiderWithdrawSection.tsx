@@ -164,7 +164,11 @@ export function RiderWithdrawSection({ withdrawable, min, withdrawals, formatPes
               {submitting ? (
                 <ActivityIndicator color={colors.white} />
               ) : (
-                <Text style={styles.buttonText}>{t("wallet.submitWithdraw")}</Text>
+                <Text style={styles.buttonText} numberOfLines={1} adjustsFontSizeToFit>
+                  {Number(form.amount) > 0
+                    ? t("wallet.submitWithdrawAmount", { amount: formatPeso(Number(form.amount)) })
+                    : t("wallet.submitWithdraw")}
+                </Text>
               )}
             </Pressable>
             <Pressable

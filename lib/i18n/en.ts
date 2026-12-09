@@ -112,7 +112,7 @@ export const en = {
   "orderDetails.deliveryDetails": "Delivery Details",
   "orderDetails.dropoffAddress": "Drop-off Address",
   "orderDetails.note": "Note",
-  "orderDetails.acceptCta": "ACCEPT ORDER",
+  "orderDetails.acceptCta": "ACCEPT DELIVERY",
 
   "preview.pinNotSet": "{address}. Map pin not set, confirm by phone.",
   "preview.routeUnavailable": "Route unavailable. Pins show the stops.",
@@ -120,7 +120,7 @@ export const en = {
   "preview.close": "Close order preview",
   "preview.products": "Products ({count})",
   "preview.acceptA11y": "Accept this order",
-  "preview.accept": "Accept order",
+  "preview.accept": "Accept delivery",
 
   "delivery.reasonBreakdown": "Vehicle Breakdown",
   "delivery.reasonUnreachable": "Unreachable Farmer/Buyer",
@@ -311,6 +311,7 @@ export const en = {
   "wallet.gcashName": "Name on your GCash account",
   "wallet.gcashNumber": "GCash number",
   "wallet.submitWithdraw": "Ask for payout",
+  "wallet.submitWithdrawAmount": "Withdraw {amount}",
   "wallet.payoutDaysNote": "Sagana sends GCash on the next Tuesday or Friday.",
   "wallet.errAmountMin": "The minimum is {amount}.",
   "wallet.errAmountMax": "You can withdraw up to {amount}.",

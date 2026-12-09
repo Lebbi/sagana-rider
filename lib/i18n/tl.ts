@@ -114,7 +114,7 @@ export const tl: Translation = {
   "orderDetails.deliveryDetails": "Detalye ng Delivery",
   "orderDetails.dropoffAddress": "Address ng Drop-off",
   "orderDetails.note": "Note",
-  "orderDetails.acceptCta": "I-ACCEPT ANG ORDER",
+  "orderDetails.acceptCta": "TANGGAPIN ANG DELIVERY",
 
   "preview.pinNotSet": "{address}. Walang pin sa mapa, kumpirmahin sa tawag.",
   "preview.routeUnavailable": "Walang available na ruta. Makikita ang mga stop sa pin.",
@@ -122,7 +122,7 @@ export const tl: Translation = {
   "preview.close": "Isara ang preview ng order",
   "preview.products": "Mga Produkto ({count})",
   "preview.acceptA11y": "I-accept ang order na ito",
-  "preview.accept": "I-accept ang order",
+  "preview.accept": "Tanggapin ang delivery",
 
   "delivery.reasonBreakdown": "Nasira ang Sasakyan",
   "delivery.reasonUnreachable": "Hindi ma-contact ang Farmer/Buyer",
@@ -313,6 +313,7 @@ export const tl: Translation = {
   "wallet.gcashName": "Pangalan sa GCash account mo",
   "wallet.gcashNumber": "GCash number",
   "wallet.submitWithdraw": "Humingi ng payout",
+  "wallet.submitWithdrawAmount": "I-withdraw ang {amount}",
   "wallet.payoutDaysNote": "Ipapadala ng Sagana ang GCash sa susunod na Martes o Biyernes.",
   "wallet.errAmountMin": "Ang pinakamababa ay {amount}.",
   "wallet.errAmountMax": "Hanggang {amount} lang ang puwede mong i-withdraw.",
