@@ -21,8 +21,8 @@ describe("withdrawFormError", () => {
 
   it("needs a GCash name and a number of digits", () => {
     expect(withdrawFormError({ ...ok, accountName: "  " }, 200, 100)?.key).toBe("wallet.errName");
-    expect(withdrawFormError({ ...ok, accountNumber: "0917" }, 200, 100)?.key).toBe("wallet.errNumber");
-    expect(withdrawFormError({ ...ok, accountNumber: "abc-defg" }, 200, 100)?.key).toBe("wallet.errNumber");
-    expect(withdrawFormError({ ...ok, accountNumber: "------" }, 200, 100)?.key).toBe("wallet.errNumber");
+    expect(withdrawFormError({ ...ok, accountNumber: "0917" }, 200, 100)?.key).toBe("phone.length");
+    expect(withdrawFormError({ ...ok, accountNumber: "abc-defg" }, 200, 100)?.key).toBe("phone.required");
+    expect(withdrawFormError({ ...ok, accountNumber: "------" }, 200, 100)?.key).toBe("phone.required");
   });
 });

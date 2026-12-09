@@ -15,6 +15,7 @@ import { showSaganaToast } from "@/components/ui/saganaToastConfig";
 import { fontFamily, fontWeight } from "@/constants/FontTheme";
 import { useColors } from "@/hooks/useColors";
 import { useT, type TextKey } from "@/lib/i18n";
+import { tidyPhilippineMobile } from "@/lib/phoneNumber";
 import {
   requestRiderWithdrawal,
   withdrawFormError,
@@ -144,7 +145,11 @@ export function RiderWithdrawSection({ withdrawable, min, withdrawals, formatPes
             <Text style={styles.muted}>{t("wallet.withdrawable", { amount: formatPeso(withdrawable) })}</Text>
             {field("amount", t("wallet.amountLabel", { amount: formatPeso(min) }), { keyboardType: "decimal-pad" })}
             {field("accountName", t("wallet.gcashName"), { autoCapitalize: "words" })}
-            {field("accountNumber", t("wallet.gcashNumber"), { keyboardType: "phone-pad", placeholder: "09XX XXX XXXX" })}
+            {field("accountNumber", t("wallet.gcashNumber"), {
+              keyboardType: "phone-pad",
+              placeholder: "0917 123 4567",
+              onBlur: () => setForm((f) => ({ ...f, accountNumber: tidyPhilippineMobile(f.accountNumber) })),
+            })}
             {error ? (
               <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
                 {error}

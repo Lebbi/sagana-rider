@@ -12,6 +12,7 @@
  * (user + token + expires_at) minus sensitive fields.
  */
 
+import { parsePhilippineMobile, PH_MOBILE_ERROR_KEY, toPhilippineMobileE164 } from "@/lib/phoneNumber";
 import api from "@/lib/api";
 import type { TextKey } from "@/lib/i18n";
 import type { VehicleType } from "@/lib/riderProfileApi";
@@ -108,8 +109,8 @@ export function checkRiderApplication(draft: RiderApplicationDraft): RiderApplic
   else if (name.length > 255) errors.name = "register.nameLong";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "login.invalidEmail";
   if (password.length < 8) errors.password = "register.passwordShort";
-  if (!phone) errors.phone_number = "register.phoneRequired";
-  else if (phone.length > 20) errors.phone_number = "register.phoneLong";
+  const parsedPhone = parsePhilippineMobile(phone);
+  if (parsedPhone.error) errors.phone_number = PH_MOBILE_ERROR_KEY[parsedPhone.error];
   if (!draft.vehicle_type) errors.vehicle_type = "register.vehicleRequired";
   if (needsPlate(draft.vehicle_type) && !plate) errors.vehicle_plate_number = "register.plateRequired";
   else if (plate.length > 20) errors.vehicle_plate_number = "register.plateLong";
@@ -122,7 +123,7 @@ export function checkRiderApplication(draft: RiderApplicationDraft): RiderApplic
     else photos[field] = photo;
   }
 
-  if (Object.keys(errors).length > 0 || !draft.vehicle_type) {
+  if (Object.keys(errors).length > 0 || !draft.vehicle_type || !parsedPhone.national) {
     return { ok: false, errors };
   }
   return {
@@ -131,7 +132,7 @@ export function checkRiderApplication(draft: RiderApplicationDraft): RiderApplic
       name,
       email,
       password,
-      phone_number: phone,
+      phone_number: toPhilippineMobileE164(parsedPhone.national),
       vehicle_type: draft.vehicle_type,
       vehicle_plate_number: plate,
       ...photos,

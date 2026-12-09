@@ -32,6 +32,7 @@ import {
 import { SaganaPressable } from "@/components/ui/SaganaPressable";
 import { buyerLoginDesign as d, manrope } from "@/constants/buyerLoginDesign";
 import { useT, type TextKey } from "@/lib/i18n";
+import { tidyPhilippineMobile } from "@/lib/phoneNumber";
 import {
   checkRiderApplication,
   needsPlate,
@@ -295,6 +296,8 @@ export default function RiderRegisterScreen() {
                 }
                 value={draft.phone_number}
                 onChangeText={(v) => update("phone_number", v)}
+                onBlur={() => update("phone_number", tidyPhilippineMobile(draft.phone_number))}
+                placeholder="0917 123 4567"
                 keyboardType="phone-pad"
                 autoComplete="tel"
                 maxLength={20}

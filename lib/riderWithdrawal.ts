@@ -1,4 +1,5 @@
 import api from "@/lib/api";
+import { parsePhilippineMobile, PH_MOBILE_ERROR_KEY, toPhilippineMobileLocalDigits } from "@/lib/phoneNumber";
 import type { TextKey } from "@/lib/i18n";
 
 /** Rider GCash payouts (PAY-07): the rider asks, Sagana pays by GCash on Tuesday and Friday. */
@@ -32,7 +33,8 @@ export function requestRiderWithdrawal(form: WithdrawForm) {
   return api.post("/rider/wallet/withdraw", {
     amount: Number(form.amount),
     account_name: form.accountName.trim(),
-    account_number: form.accountNumber.trim(),
+    // A GCash number is a mobile; checked by withdrawFormError before sending.
+    account_number: toPhilippineMobileLocalDigits(parsePhilippineMobile(form.accountNumber).national ?? ""),
   });
 }
 
@@ -46,7 +48,7 @@ export function withdrawFormError(
   if (!form.amount.trim() || !Number.isFinite(amount) || amount < min) return { key: "wallet.errAmountMin", amount: min };
   if (amount > withdrawable) return { key: "wallet.errAmountMax", amount: withdrawable };
   if (!form.accountName.trim()) return { key: "wallet.errName" };
-  const number = form.accountNumber.trim();
-  if (!/^[0-9 -]{6,40}$/.test(number) || !/[0-9]/.test(number)) return { key: "wallet.errNumber" };
+  const number = parsePhilippineMobile(form.accountNumber);
+  if (number.error) return { key: PH_MOBILE_ERROR_KEY[number.error] };
   return null;
 }

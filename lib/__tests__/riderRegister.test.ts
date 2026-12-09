@@ -58,7 +58,7 @@ describe("rider application", () => {
       ["name", "Juan Dela Cruz"],
       ["email", "juan@example.com"],
       ["password", "secret123"],
-      ["phone_number", "09171234567"],
+      ["phone_number", "+639171234567"],
       ["vehicle_type", "motorcycle"],
       ["vehicle_plate_number", "ABC 1234"],
       ["license_photo", { uri: photo.uri, name: photo.name, type: photo.type }],

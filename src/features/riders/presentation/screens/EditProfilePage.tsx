@@ -28,6 +28,12 @@ import { fontFamily, fontWeight } from "@/constants/FontTheme";
 import { useColors } from "@/hooks/useColors";
 import { useT, type TextKey } from "@/lib/i18n";
 import {
+  parsePhilippineMobile,
+  PH_MOBILE_ERROR_KEY,
+  tidyPhilippineMobile,
+  toPhilippineMobileE164,
+} from "@/lib/phoneNumber";
+import {
   getRiderProfile,
   updateRiderProfile,
   type RiderProfileData,
@@ -71,7 +77,7 @@ export default function EditProfilePage() {
         if (!mounted) return;
         setProfile(data);
         setName(data.name ?? "");
-        setPhoneNumber(data.phone_number ?? "");
+        setPhoneNumber(tidyPhilippineMobile(data.phone_number ?? ""));
         setVehicleType((data.vehicle_type as VehicleType) ?? "motorcycle");
         setPlateNumber(data.vehicle_plate_number ?? "");
         setLicenseNumber(data.license_number ?? "");
@@ -91,11 +97,16 @@ export default function EditProfilePage() {
       Alert.alert(t("editProfile.required"), t("editProfile.nameEmpty"));
       return;
     }
+    const phone = phoneNumber.trim() ? parsePhilippineMobile(phoneNumber) : null;
+    if (phone?.error) {
+      Alert.alert(t("editProfile.phone"), t(PH_MOBILE_ERROR_KEY[phone.error]));
+      return;
+    }
     setIsSaving(true);
     try {
       const updated = await updateRiderProfile({
         name: name.trim(),
-        phone_number: phoneNumber.trim() || null,
+        phone_number: phone?.national ? toPhilippineMobileE164(phone.national) : null,
         vehicle_type: vehicleType,
         vehicle_plate_number: plateNumber.trim() || null,
         license_number: licenseNumber.trim() || null,
@@ -185,7 +196,8 @@ export default function EditProfilePage() {
                 style={styles.fieldInput}
                 value={phoneNumber}
                 onChangeText={setPhoneNumber}
-                placeholder="+63 917 000 0000"
+                onBlur={() => setPhoneNumber(tidyPhilippineMobile)}
+                placeholder="0917 123 4567"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="phone-pad"
               />
