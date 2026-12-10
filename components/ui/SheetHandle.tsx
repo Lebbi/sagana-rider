@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -44,18 +44,22 @@ export function useSheetDrag(
   onDismiss: () => void,
   { visible = true, canDismiss = true }: { visible?: boolean; canDismiss?: boolean } = {},
 ) {
-  const translateY = useRef(new Animated.Value(0)).current;
+  const [translateY] = useState(() => new Animated.Value(0));
   const height = useRef(0);
   const reduceMotion = useReduceMotion();
   const latest = useRef({ onDismiss, canDismiss, reduceMotion });
-  latest.current = { onDismiss, canDismiss, reduceMotion };
+  useLayoutEffect(() => {
+    latest.current = { onDismiss, canDismiss, reduceMotion };
+  });
 
   // A sheet that stays mounted opens again at rest.
   useEffect(() => {
     if (visible) translateY.setValue(0);
   }, [visible, translateY]);
 
-  const panHandlers = useMemo(() => {
+  // Created once; the callbacks read `latest` and `height` only while a drag is running, never in render.
+  // eslint-disable-next-line react-hooks/refs -- see above
+  const [panHandlers] = useState(() => {
     const settle = () => {
       if (latest.current.reduceMotion) translateY.setValue(0);
       else Animated.spring(translateY, { toValue: 0, useNativeDriver: true, friction: 8, tension: 65 }).start();
@@ -73,7 +77,7 @@ export function useSheetDrag(
       },
       onPanResponderTerminate: settle,
     }).panHandlers;
-  }, [translateY]);
+  });
 
   return {
     panHandlers,

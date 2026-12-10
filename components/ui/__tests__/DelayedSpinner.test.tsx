@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import React from "react";
+import { Text } from "react-native";
 import { act, create } from "react-test-renderer";
 
 jest.mock("@react-native-async-storage/async-storage", () => ({
@@ -9,16 +10,13 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
 
 import { useDelayedSpinner } from "../DelayedSpinner";
 
-let shown = false;
 function Probe({ loading }: { loading: boolean }) {
-  shown = useDelayedSpinner(loading);
-  return null;
+  return <Text>{String(useDelayedSpinner(loading))}</Text>;
 }
 
 describe("useDelayedSpinner", () => {
   beforeEach(() => {
     jest.useFakeTimers();
-    shown = false;
   });
   afterEach(() => {
     jest.useRealTimers();
@@ -36,7 +34,7 @@ describe("useDelayedSpinner", () => {
     act(() => {
       jest.advanceTimersByTime(1000);
     });
-    expect(shown).toBe(false);
+    expect(tree.root.findByType(Text).props.children).toBe("false");
   });
 
   it("shows after 300 ms and stays at least 500 ms", () => {
@@ -47,7 +45,7 @@ describe("useDelayedSpinner", () => {
     act(() => {
       jest.advanceTimersByTime(300);
     });
-    expect(shown).toBe(true);
+    expect(tree.root.findByType(Text).props.children).toBe("true");
     act(() => {
       jest.advanceTimersByTime(100);
     });
@@ -55,10 +53,10 @@ describe("useDelayedSpinner", () => {
     act(() => {
       jest.advanceTimersByTime(350);
     });
-    expect(shown).toBe(true);
+    expect(tree.root.findByType(Text).props.children).toBe("true");
     act(() => {
       jest.advanceTimersByTime(100);
     });
-    expect(shown).toBe(false);
+    expect(tree.root.findByType(Text).props.children).toBe("false");
   });
 });

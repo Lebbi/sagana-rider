@@ -121,7 +121,7 @@ export const tl: Translation = {
   "preview.noPin": "Walang pin sa mapa ang order na ito.",
   "preview.close": "Isara ang preview ng order",
   "preview.products": "Mga Produkto ({count})",
-  "preview.acceptA11y": "I-accept ang order na ito",
+  "preview.acceptA11y": "Tanggapin ang delivery na ito",
   "preview.accept": "Tanggapin ang delivery",
 
   "delivery.reasonBreakdown": "Nasira ang Sasakyan",
@@ -274,7 +274,7 @@ export const tl: Translation = {
   "home.pinNotSet": "{address} (walang pin sa mapa)",
   "home.metersAway": "{distance} m ang layo",
   "home.kmAway": "{distance} km ang layo",
-  "home.acceptOrderA11y": "I-accept ang order {number}",
+  "home.acceptOrderA11y": "Tanggapin ang delivery ng order {number}",
   "home.orderActive": "ACTIVE ANG ORDER",
   "home.youHaveActive": "MAY ACTIVE KANG ORDER",
   "home.onDuty": "ON DUTY",

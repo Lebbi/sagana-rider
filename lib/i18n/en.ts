@@ -119,7 +119,7 @@ export const en = {
   "preview.noPin": "Map pin not set for this order.",
   "preview.close": "Close order preview",
   "preview.products": "Products ({count})",
-  "preview.acceptA11y": "Accept this order",
+  "preview.acceptA11y": "Accept this delivery",
   "preview.accept": "Accept delivery",
 
   "delivery.reasonBreakdown": "Vehicle Breakdown",
@@ -272,7 +272,7 @@ export const en = {
   "home.pinNotSet": "{address} (map pin not set)",
   "home.metersAway": "{distance} m away",
   "home.kmAway": "{distance} km away",
-  "home.acceptOrderA11y": "Accept order {number}",
+  "home.acceptOrderA11y": "Accept delivery for order {number}",
   "home.orderActive": "ORDER IS ACTIVE",
   "home.youHaveActive": "YOU HAVE AN ACTIVE ORDER",
   "home.onDuty": "ON DUTY",
