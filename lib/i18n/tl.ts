@@ -421,6 +421,11 @@ export const tl: Translation = {
   "register.selfieRequired": "Mag-selfie para sa beripikasyon",
   "register.photoType": "Gumamit ng JPEG, PNG o WebP na litrato",
   "register.photoLarge": "Dapat 5 MB o mas maliit ang litrato",
+  "register.stepOf": "Hakbang {current} sa {total}",
+  "register.stepDetails": "Iyong detalye",
+  "register.stepVehicle": "Iyong sasakyan",
+  "register.stepPhotos": "Mga litrato ng ID",
+  "register.next": "Susunod",
 
   "pending.title": "Natanggap ang Application",
   "pending.body": "Salamat sa pag-apply bilang rider ng Sagana. Sinusuri ng may-ari ang bawat application. Makakapag-log in ka kapag na-approve na ang account mo.",

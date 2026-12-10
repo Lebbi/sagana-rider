@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 import api from "@/lib/api";
 import {
+  APPLICATION_STEPS,
   checkRiderApplication,
+  firstStepWithError,
   riderRegister,
   type RiderApplicationDraft,
 } from "@/lib/riderAuthApi";
@@ -115,5 +117,19 @@ describe("rider application", () => {
     expect(check.ok).toBe(false);
     if (check.ok) return;
     expect(Object.keys(check.errors)).toEqual([field]);
+  });
+});
+
+describe("sign-up steps", () => {
+  it("puts every draft field in exactly one step", () => {
+    const fields = APPLICATION_STEPS.flat();
+    expect([...fields].sort()).toEqual(Object.keys(draft()).sort());
+  });
+
+  it("finds the first step with an error", () => {
+    expect(firstStepWithError({})).toBe(-1);
+    expect(firstStepWithError({ selfie_photo: "x", email: "taken" })).toBe(0);
+    expect(firstStepWithError({ vehicle_plate_number: "x", nbi_clearance_photo: "x" })).toBe(1);
+    expect(firstStepWithError({ license_photo: "x" })).toBe(2);
   });
 });

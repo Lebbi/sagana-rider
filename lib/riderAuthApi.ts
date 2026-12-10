@@ -140,6 +140,18 @@ export function checkRiderApplication(draft: RiderApplicationDraft): RiderApplic
   };
 }
 
+/** The sign-up screen's steps, in order: details, vehicle, ID photos. Each draft field is in exactly one. */
+export const APPLICATION_STEPS: readonly (readonly RiderApplicationField[])[] = [
+  ["name", "email", "password", "phone_number"],
+  ["vehicle_type", "vehicle_plate_number"],
+  APPLICATION_PHOTOS,
+];
+
+/** Index of the first step that has one of these errors, or -1 if none does. */
+export function firstStepWithError(errors: Partial<Record<RiderApplicationField, unknown>>): number {
+  return APPLICATION_STEPS.findIndex((fields) => fields.some((field) => errors[field]));
+}
+
 /** 201 means the application is waiting for the owner's approval; no token is issued. */
 export async function riderRegister(application: RiderApplication): Promise<void> {
   const form = new FormData();

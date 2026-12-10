@@ -419,6 +419,11 @@ export const en = {
   "register.selfieRequired": "Take a verification selfie",
   "register.photoType": "Use a JPEG, PNG or WebP photo",
   "register.photoLarge": "Photo must be 5 MB or smaller",
+  "register.stepOf": "Step {current} of {total}",
+  "register.stepDetails": "Your details",
+  "register.stepVehicle": "Your vehicle",
+  "register.stepPhotos": "ID photos",
+  "register.next": "Next",
 
   "pending.title": "Application Received",
   "pending.body": "Thanks for applying to ride with Sagana. The owner reviews every application. You can log in once your account is approved.",

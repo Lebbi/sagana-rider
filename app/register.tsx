@@ -12,8 +12,10 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -34,7 +36,9 @@ import { buyerLoginDesign as d, manrope } from "@/constants/buyerLoginDesign";
 import { useT, type TextKey } from "@/lib/i18n";
 import { tidyPhilippineMobile } from "@/lib/phoneNumber";
 import {
+  APPLICATION_STEPS,
   checkRiderApplication,
+  firstStepWithError,
   needsPlate,
   riderRegister,
   type ApplicationPhotoField,
@@ -80,6 +84,14 @@ const EMPTY_DRAFT: RiderApplicationDraft = {
 
 type FieldErrors = Partial<Record<RiderApplicationField, string>>;
 
+// One label per APPLICATION_STEPS entry.
+const STEP_LABELS: TextKey[] = [
+  "register.stepDetails",
+  "register.stepVehicle",
+  "register.stepPhotos",
+];
+const STEP_COUNT = APPLICATION_STEPS.length;
+
 export default function RiderRegisterScreen() {
   const router = useRouter();
   const t = useT();
@@ -89,13 +101,35 @@ export default function RiderRegisterScreen() {
   const [errorMessage, setErrorMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [sending, setSending] = useState(false);
+  const [step, setStep] = useState(0);
+  const isLastStep = step === STEP_COUNT - 1;
+  const stepLabel = (i: number) =>
+    `${t("register.stepOf", { current: i + 1, total: STEP_COUNT })}: ${t(STEP_LABELS[i])}`;
+  const stepText = stepLabel(step);
 
+  const scrollRef = useRef<ScrollView>(null);
   const mountedRef = useRef(true);
   useEffect(() => {
     return () => {
       mountedRef.current = false;
     };
   }, []);
+
+  const goToStep = (next: number) => {
+    setStep(next);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    AccessibilityInfo.announceForAccessibility(stepLabel(next));
+  };
+
+  // Android back steps back through the form instead of leaving it, so typed values stay.
+  useEffect(() => {
+    if (step === 0) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!sending) goToStep(step - 1);
+      return true;
+    });
+    return () => sub.remove();
+  });
 
   const update = <K extends RiderApplicationField>(
     field: K,
@@ -151,6 +185,8 @@ export default function RiderRegisterScreen() {
       }
       setFieldErrors(translated);
       setErrorMessage(t("login.fixErrors"));
+      const errorStep = firstStepWithError(translated);
+      if (errorStep >= 0 && errorStep !== step) goToStep(errorStep);
       return;
     }
 
@@ -178,6 +214,10 @@ export default function RiderRegisterScreen() {
           }
         }
         setFieldErrors(serverErrors);
+        const errorStep = firstStepWithError(serverErrors);
+        if (mountedRef.current && errorStep >= 0 && errorStep !== step) {
+          goToStep(errorStep);
+        }
         message = Object.keys(serverErrors).length
           ? t("login.fixErrors")
           : (err.response?.data?.message ?? message);
@@ -194,6 +234,25 @@ export default function RiderRegisterScreen() {
     }
   };
 
+  // Next checks only this step's fields; the full check runs again on submit.
+  const handleNext = () => {
+    const check = checkRiderApplication(draft);
+    const stepErrors: FieldErrors = {};
+    if (!check.ok) {
+      for (const field of APPLICATION_STEPS[step]) {
+        const key = check.errors[field];
+        if (key) stepErrors[field] = t(key);
+      }
+    }
+    setFieldErrors(stepErrors);
+    if (Object.keys(stepErrors).length) {
+      setErrorMessage(t("login.fixErrors"));
+      return;
+    }
+    setErrorMessage("");
+    goToStep(step + 1);
+  };
+
   const plateNeeded = needsPlate(draft.vehicle_type);
 
   return (
@@ -201,11 +260,26 @@ export default function RiderRegisterScreen() {
       <StatusBar barStyle="dark-content" backgroundColor={d.screenBg} />
       <AuthCornerOrnaments />
       <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
+        <View
+          style={styles.progressTrack}
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={stepText}
+          accessibilityValue={{ min: 1, max: STEP_COUNT, now: step + 1 }}
+        >
+          <View
+            style={[
+              styles.progressFill,
+              { width: `${((step + 1) / STEP_COUNT) * 100}%` },
+            ]}
+          />
+        </View>
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -215,211 +289,245 @@ export default function RiderRegisterScreen() {
               <LoginText style={styles.subtitle}>
                 {t("register.subtitle")}
               </LoginText>
+              <LoginText style={styles.stepText} accessibilityRole="header">
+                {stepText}
+              </LoginText>
             </View>
 
-            <AuthField
-              label={t("register.name")}
-              required
-              error={fieldErrors.name}
-            >
-              <LoginTextInput
-                style={fieldErrors.name ? styles.textInputError : undefined}
-                value={draft.name}
-                onChangeText={(v) => update("name", v)}
-                autoCapitalize="words"
-                autoComplete="name"
-                maxLength={255}
-              />
-            </AuthField>
-
-            <AuthField
-              label={t("login.email")}
-              required
-              error={fieldErrors.email}
-            >
-              <LoginTextInput
-                style={fieldErrors.email ? styles.textInputError : undefined}
-                value={draft.email}
-                onChangeText={(v) => update("email", v)}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                autoCorrect={false}
-              />
-            </AuthField>
-
-            <AuthField
-              label={t("login.password")}
-              required
-              error={fieldErrors.password}
-            >
-              <View>
-                <LoginTextInput
-                  style={[
-                    styles.textInputWithIcon,
-                    fieldErrors.password ? styles.textInputError : undefined,
-                  ]}
-                  value={draft.password}
-                  onChangeText={(v) => update("password", v)}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoComplete="new-password"
-                />
-                <SaganaPressable
-                  style={styles.eyeButton}
-                  hitSlop={8}
-                  onPress={() => setShowPassword((v) => !v)}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showPassword
-                      ? t("login.hidePassword")
-                      : t("login.showPassword")
-                  }
-                >
-                  <Ionicons
-                    name={showPassword ? "eye-off" : "eye"}
-                    size={20}
-                    color={d.primary}
-                  />
-                </SaganaPressable>
-              </View>
-            </AuthField>
-
-            <AuthField
-              label={t("register.phone")}
-              required
-              error={fieldErrors.phone_number}
-            >
-              <LoginTextInput
-                style={
-                  fieldErrors.phone_number ? styles.textInputError : undefined
-                }
-                value={draft.phone_number}
-                onChangeText={(v) => update("phone_number", v)}
-                onBlur={() => update("phone_number", tidyPhilippineMobile(draft.phone_number))}
-                placeholder="0917 123 4567"
-                keyboardType="phone-pad"
-                autoComplete="tel"
-                maxLength={20}
-              />
-            </AuthField>
-
-            <AuthField
-              label={t("register.vehicle")}
-              required
-              error={fieldErrors.vehicle_type}
-            >
-              <View style={styles.vehicleRow}>
-                {VEHICLE_OPTIONS.map((opt) => {
-                  const selected = draft.vehicle_type === opt.value;
-                  return (
-                    <SaganaPressable
-                      key={opt.value}
-                      style={[
-                        styles.vehicleChip,
-                        selected ? styles.vehicleChipActive : {},
-                      ]}
-                      onPress={() => update("vehicle_type", opt.value)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={t("editProfile.select", {
-                        vehicle: t(opt.label),
-                      })}
-                    >
-                      <MaterialIcons
-                        name={opt.icon}
-                        size={16}
-                        color={selected ? d.onPrimary : d.primary}
-                      />
-                      <LoginText
-                        style={[
-                          styles.vehicleChipText,
-                          selected ? styles.vehicleChipTextActive : undefined,
-                        ]}
-                      >
-                        {t(opt.label)}
-                      </LoginText>
-                    </SaganaPressable>
-                  );
-                })}
-              </View>
-            </AuthField>
-
-            {plateNeeded ? (
-              <AuthField
-                label={t("register.plate")}
-                required
-                error={fieldErrors.vehicle_plate_number}
-              >
-                <LoginTextInput
-                  style={
-                    fieldErrors.vehicle_plate_number
-                      ? styles.textInputError
-                      : undefined
-                  }
-                  value={draft.vehicle_plate_number}
-                  onChangeText={(v) => update("vehicle_plate_number", v)}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  maxLength={20}
-                />
-              </AuthField>
-            ) : null}
-
-            {PHOTO_FIELDS.map(({ field, label, a11y, selfie }) => {
-              const photo = draft[field];
-              return (
+            {step === 0 ? (
+              <>
                 <AuthField
-                  key={field}
-                  label={t(label)}
+                  label={t("register.name")}
                   required
-                  error={fieldErrors[field]}
+                  error={fieldErrors.name}
                 >
-                  {selfie ? (
-                    <LoginText style={styles.photoHint}>
-                      {t("register.selfieHint")}
-                    </LoginText>
-                  ) : null}
-                  {photo ? (
-                    <SaganaImage
-                      source={{ uri: photo.uri }}
+                  <LoginTextInput
+                    style={fieldErrors.name ? styles.textInputError : undefined}
+                    value={draft.name}
+                    onChangeText={(v) => update("name", v)}
+                    autoCapitalize="words"
+                    autoComplete="name"
+                    maxLength={255}
+                  />
+                </AuthField>
+
+                <AuthField
+                  label={t("login.email")}
+                  required
+                  error={fieldErrors.email}
+                >
+                  <LoginTextInput
+                    style={
+                      fieldErrors.email ? styles.textInputError : undefined
+                    }
+                    value={draft.email}
+                    onChangeText={(v) => update("email", v)}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    autoCorrect={false}
+                  />
+                </AuthField>
+
+                <AuthField
+                  label={t("login.password")}
+                  required
+                  error={fieldErrors.password}
+                >
+                  <View>
+                    <LoginTextInput
                       style={[
-                        styles.photoPreview,
-                        selfie ? styles.selfiePreview : undefined,
+                        styles.textInputWithIcon,
+                        fieldErrors.password
+                          ? styles.textInputError
+                          : undefined,
                       ]}
-                      contentFit="cover"
-                      accessibilityLabel={t(a11y)}
+                      value={draft.password}
+                      onChangeText={(v) => update("password", v)}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoComplete="new-password"
                     />
-                  ) : null}
-                  <View style={styles.photoButtons}>
                     <SaganaPressable
-                      style={styles.secondaryButton}
-                      onPress={() => pickPhoto(field, "camera")}
-                      disabled={sending}
+                      style={styles.eyeButton}
+                      hitSlop={8}
+                      onPress={() => setShowPassword((v) => !v)}
                       accessibilityRole="button"
+                      accessibilityLabel={
+                        showPassword
+                          ? t("login.hidePassword")
+                          : t("login.showPassword")
+                      }
                     >
-                      <Ionicons name="camera" size={18} color={d.primary} />
-                      <LoginText style={styles.secondaryButtonText}>
-                        {t(selfie ? "register.takeSelfie" : "register.takePhoto")}
-                      </LoginText>
+                      <Ionicons
+                        name={showPassword ? "eye-off" : "eye"}
+                        size={20}
+                        color={d.primary}
+                      />
                     </SaganaPressable>
-                    {selfie ? null : (
-                      <SaganaPressable
-                        style={styles.secondaryButton}
-                        onPress={() => pickPhoto(field, "library")}
-                        disabled={sending}
-                        accessibilityRole="button"
-                      >
-                        <Ionicons name="images" size={18} color={d.primary} />
-                        <LoginText style={styles.secondaryButtonText}>
-                          {t("register.choosePhoto")}
-                        </LoginText>
-                      </SaganaPressable>
-                    )}
                   </View>
                 </AuthField>
-              );
-            })}
+
+                <AuthField
+                  label={t("register.phone")}
+                  required
+                  error={fieldErrors.phone_number}
+                >
+                  <LoginTextInput
+                    style={
+                      fieldErrors.phone_number
+                        ? styles.textInputError
+                        : undefined
+                    }
+                    value={draft.phone_number}
+                    onChangeText={(v) => update("phone_number", v)}
+                    onBlur={() =>
+                      update(
+                        "phone_number",
+                        tidyPhilippineMobile(draft.phone_number),
+                      )
+                    }
+                    placeholder="0917 123 4567"
+                    keyboardType="phone-pad"
+                    autoComplete="tel"
+                    maxLength={20}
+                  />
+                </AuthField>
+              </>
+            ) : null}
+
+            {step === 1 ? (
+              <>
+                <AuthField
+                  label={t("register.vehicle")}
+                  required
+                  error={fieldErrors.vehicle_type}
+                >
+                  <View style={styles.vehicleRow}>
+                    {VEHICLE_OPTIONS.map((opt) => {
+                      const selected = draft.vehicle_type === opt.value;
+                      return (
+                        <SaganaPressable
+                          key={opt.value}
+                          style={[
+                            styles.vehicleChip,
+                            selected ? styles.vehicleChipActive : {},
+                          ]}
+                          onPress={() => update("vehicle_type", opt.value)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={t("editProfile.select", {
+                            vehicle: t(opt.label),
+                          })}
+                        >
+                          <MaterialIcons
+                            name={opt.icon}
+                            size={16}
+                            color={selected ? d.onPrimary : d.primary}
+                          />
+                          <LoginText
+                            style={[
+                              styles.vehicleChipText,
+                              selected
+                                ? styles.vehicleChipTextActive
+                                : undefined,
+                            ]}
+                          >
+                            {t(opt.label)}
+                          </LoginText>
+                        </SaganaPressable>
+                      );
+                    })}
+                  </View>
+                </AuthField>
+
+                {plateNeeded ? (
+                  <AuthField
+                    label={t("register.plate")}
+                    required
+                    error={fieldErrors.vehicle_plate_number}
+                  >
+                    <LoginTextInput
+                      style={
+                        fieldErrors.vehicle_plate_number
+                          ? styles.textInputError
+                          : undefined
+                      }
+                      value={draft.vehicle_plate_number}
+                      onChangeText={(v) => update("vehicle_plate_number", v)}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={20}
+                    />
+                  </AuthField>
+                ) : null}
+              </>
+            ) : null}
+
+            {isLastStep
+              ? PHOTO_FIELDS.map(({ field, label, a11y, selfie }) => {
+                  const photo = draft[field];
+                  return (
+                    <AuthField
+                      key={field}
+                      label={t(label)}
+                      required
+                      error={fieldErrors[field]}
+                    >
+                      {selfie ? (
+                        <LoginText style={styles.photoHint}>
+                          {t("register.selfieHint")}
+                        </LoginText>
+                      ) : null}
+                      {photo ? (
+                        <SaganaImage
+                          source={{ uri: photo.uri }}
+                          style={[
+                            styles.photoPreview,
+                            selfie ? styles.selfiePreview : undefined,
+                          ]}
+                          contentFit="cover"
+                          accessibilityLabel={t(a11y)}
+                        />
+                      ) : null}
+                      <View style={styles.photoButtons}>
+                        <SaganaPressable
+                          style={styles.secondaryButton}
+                          onPress={() => pickPhoto(field, "camera")}
+                          disabled={sending}
+                          accessibilityRole="button"
+                        >
+                          <Ionicons name="camera" size={18} color={d.primary} />
+                          <LoginText style={styles.secondaryButtonText}>
+                            {t(
+                              selfie
+                                ? "register.takeSelfie"
+                                : "register.takePhoto",
+                            )}
+                          </LoginText>
+                        </SaganaPressable>
+                        {selfie ? null : (
+                          <SaganaPressable
+                            style={styles.secondaryButton}
+                            onPress={() => pickPhoto(field, "library")}
+                            disabled={sending}
+                            accessibilityRole="button"
+                          >
+                            <Ionicons
+                              name="images"
+                              size={18}
+                              color={d.primary}
+                            />
+                            <LoginText style={styles.secondaryButtonText}>
+                              {t("register.choosePhoto")}
+                            </LoginText>
+                          </SaganaPressable>
+                        )}
+                      </View>
+                    </AuthField>
+                  );
+                })
+              : null}
 
             {errorMessage ? (
               <View style={styles.errorBanner}>
@@ -435,20 +543,36 @@ export default function RiderRegisterScreen() {
                 styles.primaryButton,
                 sending ? styles.primaryButtonBusy : {},
               ]}
-              onPress={handleSubmit}
+              onPress={isLastStep ? handleSubmit : handleNext}
               disabled={sending}
               accessibilityRole="button"
               accessibilityState={{ disabled: sending, busy: sending }}
-              accessibilityLabel={t("register.submit")}
+              accessibilityLabel={t(
+                isLastStep ? "register.submit" : "register.next",
+              )}
             >
               {sending ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <LoginText style={styles.primaryButtonText}>
-                  {t("register.submit")}
+                  {t(isLastStep ? "register.submit" : "register.next")}
                 </LoginText>
               )}
             </SaganaPressable>
+
+            {step > 0 ? (
+              <SaganaPressable
+                style={[styles.secondaryButton, styles.backButton]}
+                onPress={() => goToStep(step - 1)}
+                disabled={sending}
+                accessibilityRole="button"
+              >
+                <Ionicons name="arrow-back" size={18} color={d.primary} />
+                <LoginText style={styles.secondaryButtonText}>
+                  {t("common.back")}
+                </LoginText>
+              </SaganaPressable>
+            ) : null}
 
             <SaganaPressable
               style={styles.link}
@@ -484,6 +608,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: d.horizontalPadding,
     paddingTop: 20,
     paddingBottom: 28,
+  },
+  progressTrack: {
+    height: 4,
+    backgroundColor: d.inputBorder,
+  },
+  progressFill: {
+    height: "100%",
+    backgroundColor: "#127942",
+  },
+  stepText: {
+    fontFamily: manrope.bold,
+    fontSize: 14,
+    color: "#127942",
+    marginTop: 12,
+  },
+  backButton: {
+    flex: 0,
+    marginBottom: 14,
   },
   hero: {
     alignItems: "center",
