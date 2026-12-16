@@ -2,7 +2,7 @@
 // Shared pieces of the rider auth screens (log in, apply): corner ornaments,
 // text, inputs, and a labelled field with its error line.
 
-import { type ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import {
   StyleSheet,
   Text,
@@ -27,11 +27,16 @@ export function LoginText({ style, ...rest }: TextProps) {
   return <Text style={[styles.manropeBase, style]} {...rest} />;
 }
 
+// The field's visible label, so screen readers name the input (RID-55).
+const FieldLabel = createContext<string | undefined>(undefined);
+
 export function LoginTextInput({ style, ...rest }: TextInputProps) {
+  const label = useContext(FieldLabel);
   return (
     <TextInput
       style={[styles.textInput, style]}
       placeholderTextColor={d.forgotLink}
+      accessibilityLabel={label}
       {...rest}
     />
   );
@@ -56,7 +61,7 @@ export function AuthField({
           <LoginText style={styles.requiredMark}> *</LoginText>
         ) : null}
       </LoginText>
-      {children}
+      <FieldLabel.Provider value={label}>{children}</FieldLabel.Provider>
       {error ? <LoginText style={styles.fieldError}>{error}</LoginText> : null}
     </View>
   );
@@ -96,7 +101,7 @@ const styles = StyleSheet.create({
     fontFamily: manrope.bold,
   },
   textInput: {
-    height: d.controlHeight,
+    minHeight: d.controlHeight,
     backgroundColor: d.inputBg,
     borderWidth: 1,
     borderColor: d.inputBorder,

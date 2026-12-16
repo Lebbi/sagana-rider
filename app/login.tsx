@@ -8,6 +8,8 @@
  *   - 403 RIDER_PENDING → application pending screen
  *   - 403 RIDER_SUSPENDED / RIDER_INACTIVE / RIDER_BLOCKED → account status message
  *   - 401 → invalid credentials
+ * Errors show once, in the line above Log in (RID-54); "Apply here" stays pinned
+ * under the form so an error can't push it off a small screen.
  */
 
 import { Ionicons } from "@expo/vector-icons";
@@ -16,7 +18,6 @@ import { Redirect, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -35,8 +36,8 @@ import {
 import { SaganaPressable } from "@/components/ui/SaganaPressable";
 import { BrandAssets } from "@/constants/BrandAssets";
 import { buyerLoginDesign as d, manrope } from "@/constants/buyerLoginDesign";
-import { saganaTouchableActiveOpacity } from "@/constants/pressFeedback";
 import { useUser } from "@/context/UserContext";
+import { useFormKeyboard } from "@/hooks/useFormKeyboard";
 import { setAuthToken } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { riderLogin } from "@/lib/riderAuthApi";
@@ -57,6 +58,7 @@ export default function RiderLoginScreen() {
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
 
+  const { rootRef, scrollRef, paddingBottom, onScroll } = useFormKeyboard();
   const mountedRef = useRef(true);
   useEffect(() => {
     return () => {
@@ -151,7 +153,6 @@ export default function RiderLoginScreen() {
       }
 
       setErrorMessage(errorMsg);
-      Alert.alert(t("login.failedTitle"), errorMsg);
     } finally {
       if (mountedRef.current) setLoading(false);
     }
@@ -161,12 +162,16 @@ export default function RiderLoginScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" backgroundColor={d.screenBg} />
       <AuthCornerOrnaments />
-      <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
+      <SafeAreaView ref={rootRef} style={styles.safeArea} edges={["top", "bottom"]}>
+        {/* Android: padded by useFormKeyboard instead (RID-52). */}
         <KeyboardAvoidingView
-          style={styles.flex}
+          style={[styles.flex, { paddingBottom }]}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
+            ref={scrollRef}
+            onScroll={onScroll}
+            scrollEventThrottle={100}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -235,6 +240,19 @@ export default function RiderLoginScreen() {
                 </View>
               </AuthField>
 
+              <SaganaPressable
+                style={styles.forgotLink}
+                onPress={() =>
+                  router.push({ pathname: "/forgot-password", params: { email: email.trim() } })
+                }
+                disabled={loading}
+                accessibilityRole="link"
+              >
+                <LoginText style={styles.forgotLinkText}>
+                  {t("login.forgotPassword")}
+                </LoginText>
+              </SaganaPressable>
+
               {errorMessage ? (
                 <View style={styles.errorBanner}>
                   <Ionicons name="alert-circle" size={16} color={d.required} />
@@ -257,17 +275,16 @@ export default function RiderLoginScreen() {
                   <LoginText style={styles.primaryButtonText}>{t("login.logIn")}</LoginText>
                 )}
               </SaganaPressable>
-
-              <SaganaPressable
-                style={styles.applyLink}
-                onPress={() => router.push("/register")}
-                disabled={loading}
-                accessibilityRole="link"
-              >
-                <LoginText style={styles.applyLinkText}>{t("login.apply")}</LoginText>
-              </SaganaPressable>
             </View>
           </ScrollView>
+          <SaganaPressable
+            style={styles.applyLink}
+            onPress={() => router.push("/register")}
+            disabled={loading}
+            accessibilityRole="link"
+          >
+            <LoginText style={styles.applyLinkText}>{t("login.apply")}</LoginText>
+          </SaganaPressable>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
@@ -290,7 +307,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: d.horizontalPadding,
     paddingTop: 20,
-    paddingBottom: 28,
+    paddingBottom: 12,
     justifyContent: "center",
   },
   hero: {
@@ -328,18 +345,34 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   textInputWithIcon: {
-    paddingRight: 42,
+    paddingRight: 52,
   },
   textInputError: {
     borderColor: d.required,
   },
   eyeButton: {
     position: "absolute",
-    right: 12,
+    right: 2,
     top: 0,
+    width: 48,
     height: d.controlHeight,
+    alignItems: "center",
     justifyContent: "center",
+  },
+  // Tight under the password field so it adds little height (RID-54); 48 dp to tap (RID-55).
+  forgotLink: {
+    alignSelf: "flex-end",
+    justifyContent: "center",
+    minHeight: 48,
+    marginTop: -d.fieldGap + 2,
+    marginBottom: 4,
     paddingHorizontal: 4,
+  },
+  forgotLinkText: {
+    fontFamily: manrope.semiBold,
+    fontSize: 14,
+    color: d.primary,
+    textDecorationLine: "underline",
   },
   errorBanner: {
     flexDirection: "row",
@@ -371,10 +404,10 @@ const styles = StyleSheet.create({
   applyLink: {
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 44,
-    marginTop: 4,
+    minHeight: 48,
+    marginBottom: 8,
   },
-  // Smaller than fields and buttons (owner RID-47); the 44 px row keeps it tappable.
+  // Smaller than fields and buttons (owner RID-47); the 48 dp row keeps it tappable (RID-55).
   applyLinkText: {
     fontFamily: manrope.semiBold,
     fontSize: 13,

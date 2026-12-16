@@ -3,20 +3,21 @@
  *
  * Shown after a rider application is sent and when login answers
  * 403 RIDER_PENDING. The server refuses orders until the owner approves.
+ * Log out clears any saved session and push token, then opens the log-in screen (RID-53).
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { StatusBar, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AuthCornerOrnaments, LoginText } from "@/components/auth/BuyerAuthUi";
 import { SaganaPressable } from "@/components/ui/SaganaPressable";
 import { buyerLoginDesign as d, manrope } from "@/constants/buyerLoginDesign";
+import { useUser } from "@/context/UserContext";
 import { useT } from "@/lib/i18n";
 
 export default function RiderPendingScreen() {
-  const router = useRouter();
+  const { logout } = useUser();
   const t = useT();
 
   return (
@@ -33,11 +34,11 @@ export default function RiderPendingScreen() {
         <LoginText style={styles.body}>{t("pending.body")}</LoginText>
         <SaganaPressable
           style={styles.primaryButton}
-          onPress={() => router.replace("/login")}
+          onPress={logout}
           accessibilityRole="button"
         >
           <LoginText style={styles.primaryButtonText}>
-            {t("pending.backToLogin")}
+            {t("profile.logout")}
           </LoginText>
         </SaganaPressable>
       </SafeAreaView>

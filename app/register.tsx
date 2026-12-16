@@ -33,6 +33,7 @@ import {
 } from "@/components/auth/BuyerAuthUi";
 import { SaganaPressable } from "@/components/ui/SaganaPressable";
 import { buyerLoginDesign as d, manrope } from "@/constants/buyerLoginDesign";
+import { useFormKeyboard } from "@/hooks/useFormKeyboard";
 import { useT, type TextKey } from "@/lib/i18n";
 import { tidyPhilippineMobile } from "@/lib/phoneNumber";
 import {
@@ -52,22 +53,24 @@ const VEHICLE_OPTIONS: {
   label: TextKey;
   icon: keyof typeof MaterialIcons.glyphMap;
 }[] = [
-  { value: "motorcycle", label: "vehicle.motorcycle", icon: "two-wheeler" },
-  { value: "scooter", label: "vehicle.scooter", icon: "two-wheeler" },
+  // A different icon for each two- and three-wheeler, so they can be told apart (RID-57).
+  { value: "motorcycle", label: "vehicle.motorcycle", icon: "motorcycle" },
+  { value: "scooter", label: "vehicle.scooter", icon: "moped" },
   { value: "car", label: "vehicle.car", icon: "directions-car" },
   { value: "bicycle", label: "vehicle.bicycle", icon: "pedal-bike" },
-  { value: "tricycle", label: "vehicle.tricycle", icon: "two-wheeler" },
+  { value: "tricycle", label: "vehicle.tricycle", icon: "electric-rickshaw" },
 ];
 
 const PHOTO_FIELDS: {
   field: ApplicationPhotoField;
   label: TextKey;
   a11y: TextKey;
+  hint?: TextKey;
   selfie?: true;
 }[] = [
   { field: "license_photo", label: "register.license", a11y: "register.photoA11y" },
-  { field: "nbi_clearance_photo", label: "register.nbi", a11y: "register.nbiA11y" },
-  { field: "selfie_photo", label: "register.selfie", a11y: "register.selfieA11y", selfie: true },
+  { field: "nbi_clearance_photo", label: "register.nbi", a11y: "register.nbiA11y", hint: "register.nbiHint" },
+  { field: "selfie_photo", label: "register.selfie", a11y: "register.selfieA11y", hint: "register.selfieHint", selfie: true },
 ];
 
 const EMPTY_DRAFT: RiderApplicationDraft = {
@@ -107,7 +110,7 @@ export default function RiderRegisterScreen() {
     `${t("register.stepOf", { current: i + 1, total: STEP_COUNT })}: ${t(STEP_LABELS[i])}`;
   const stepText = stepLabel(step);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const { rootRef, scrollRef, paddingBottom, onScroll } = useFormKeyboard();
   const mountedRef = useRef(true);
   useEffect(() => {
     return () => {
@@ -259,7 +262,7 @@ export default function RiderRegisterScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" backgroundColor={d.screenBg} />
       <AuthCornerOrnaments />
-      <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
+      <SafeAreaView ref={rootRef} style={styles.safeArea} edges={["top", "bottom"]}>
         <View
           style={styles.progressTrack}
           accessible
@@ -274,12 +277,15 @@ export default function RiderRegisterScreen() {
             ]}
           />
         </View>
+        {/* Android: padded by useFormKeyboard instead (RID-52). */}
         <KeyboardAvoidingView
-          style={styles.flex}
+          style={[styles.flex, { paddingBottom }]}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
             ref={scrollRef}
+            onScroll={onScroll}
+            scrollEventThrottle={100}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -465,7 +471,7 @@ export default function RiderRegisterScreen() {
             ) : null}
 
             {isLastStep
-              ? PHOTO_FIELDS.map(({ field, label, a11y, selfie }) => {
+              ? PHOTO_FIELDS.map(({ field, label, a11y, hint, selfie }) => {
                   const photo = draft[field];
                   return (
                     <AuthField
@@ -474,10 +480,8 @@ export default function RiderRegisterScreen() {
                       required
                       error={fieldErrors[field]}
                     >
-                      {selfie ? (
-                        <LoginText style={styles.photoHint}>
-                          {t("register.selfieHint")}
-                        </LoginText>
+                      {hint ? (
+                        <LoginText style={styles.photoHint}>{t(hint)}</LoginText>
                       ) : null}
                       {photo ? (
                         <SaganaImage
@@ -646,18 +650,20 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   textInputWithIcon: {
-    paddingRight: 42,
+    paddingRight: 52,
   },
   textInputError: {
     borderColor: d.required,
   },
+  // Touch targets are at least 48 dp in the view itself, not only via hitSlop (RID-55).
   eyeButton: {
     position: "absolute",
-    right: 12,
+    right: 2,
     top: 0,
+    width: 48,
     height: d.controlHeight,
+    alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 4,
   },
   vehicleRow: {
     flexDirection: "row",
@@ -668,6 +674,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    minHeight: 48,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: d.radius,
@@ -715,13 +722,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    height: d.controlHeight,
+    minHeight: d.controlHeight,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: d.radius,
     borderWidth: 1,
     borderColor: d.primary,
     backgroundColor: d.inputBg,
   },
+  // Wraps inside the button's padding instead of running into its edge (RID-57).
   secondaryButtonText: {
+    flexShrink: 1,
+    textAlign: "center",
     fontFamily: manrope.bold,
     fontSize: 14,
     color: d.primary,
@@ -758,7 +770,8 @@ const styles = StyleSheet.create({
   },
   link: {
     alignItems: "center",
-    paddingVertical: 10,
+    justifyContent: "center",
+    minHeight: 48,
   },
   linkText: {
     fontFamily: manrope.bold,

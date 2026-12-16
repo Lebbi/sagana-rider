@@ -170,3 +170,59 @@ export async function riderRegister(application: RiderApplication): Promise<void
   }
   await api.post("/rider/register", form);
 }
+
+/*
+ * Forgot password (RID-51): the same public endpoints the Buyer and Farmer apps use.
+ * POST /api/password/forgot { email } emails a 6-digit code (10 min);
+ * POST /api/password/reset { email, verification_code, password, password_confirmation }.
+ * Both work for any account, riders included, and are throttled 5 a minute.
+ */
+
+export interface PasswordResetDraft {
+  email: string;
+  code: string;
+  password: string;
+  confirm: string;
+}
+
+export type PasswordResetField = keyof PasswordResetDraft;
+
+/** Client checks for the reset step; the rider minimum (8) matches sign-up, the server accepts 6. */
+export function checkPasswordReset(
+  draft: PasswordResetDraft,
+): Partial<Record<PasswordResetField, TextKey>> {
+  const errors: Partial<Record<PasswordResetField, TextKey>> = {};
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim())) errors.email = "login.invalidEmail";
+  if (!/^\d{6}$/.test(draft.code.trim())) errors.code = "forgot.codeInvalid";
+  if (draft.password.length < 8) errors.password = "register.passwordShort";
+  else if (draft.password !== draft.confirm) errors.confirm = "forgot.mismatch";
+  return errors;
+}
+
+/** Our own words for a failed forgot or reset call: the server's messages are English only. */
+export function passwordResetError(
+  error: unknown,
+  step: "send" | "reset",
+): TextKey {
+  const err = error as { response?: { status?: number }; networkError?: boolean };
+  const status = err?.response?.status;
+  if (status === 404) return "forgot.noAccount";
+  if (status === 400) return "forgot.codeExpired";
+  if (status === 422) return step === "send" ? "login.invalidEmail" : "forgot.codeExpired";
+  if (status === 429) return "errors.rate";
+  if (err?.networkError) return "login.noServer";
+  return step === "send" ? "forgot.sendFailed" : "forgot.resetFailed";
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await api.post("/password/forgot", { email });
+}
+
+export async function resetPassword(draft: PasswordResetDraft): Promise<void> {
+  await api.post("/password/reset", {
+    email: draft.email.trim(),
+    verification_code: draft.code.trim(),
+    password: draft.password,
+    password_confirmation: draft.confirm,
+  });
+}
