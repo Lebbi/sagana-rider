@@ -20,6 +20,11 @@ describe("checkPasswordReset", () => {
       password: "register.passwordShort",
     });
     expect(checkPasswordReset({ ...good, confirm: "other123" })).toEqual({ confirm: "forgot.mismatch" });
+    // Trimmed like log in: spaces alone don't make a long enough password.
+    expect(checkPasswordReset({ ...good, password: " newpass12 ", confirm: "newpass12" })).toEqual({});
+    expect(checkPasswordReset({ ...good, password: "   abc    ", confirm: "   abc    " })).toEqual({
+      password: "register.passwordShort",
+    });
   });
 });
 

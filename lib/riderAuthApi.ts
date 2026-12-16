@@ -187,15 +187,19 @@ export interface PasswordResetDraft {
 
 export type PasswordResetField = keyof PasswordResetDraft;
 
-/** Client checks for the reset step; the rider minimum (8) matches sign-up, the server accepts 6. */
+/**
+ * Client checks for the reset step; the rider minimum (8) matches sign-up, the server accepts 6.
+ * Passwords are trimmed, as log in and sign-up trim them before sending.
+ */
 export function checkPasswordReset(
   draft: PasswordResetDraft,
 ): Partial<Record<PasswordResetField, TextKey>> {
   const errors: Partial<Record<PasswordResetField, TextKey>> = {};
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim())) errors.email = "login.invalidEmail";
   if (!/^\d{6}$/.test(draft.code.trim())) errors.code = "forgot.codeInvalid";
-  if (draft.password.length < 8) errors.password = "register.passwordShort";
-  else if (draft.password !== draft.confirm) errors.confirm = "forgot.mismatch";
+  const password = draft.password.trim();
+  if (password.length < 8) errors.password = "register.passwordShort";
+  else if (password !== draft.confirm.trim()) errors.confirm = "forgot.mismatch";
   return errors;
 }
 
@@ -222,7 +226,7 @@ export async function resetPassword(draft: PasswordResetDraft): Promise<void> {
   await api.post("/password/reset", {
     email: draft.email.trim(),
     verification_code: draft.code.trim(),
-    password: draft.password,
-    password_confirmation: draft.confirm,
+    password: draft.password.trim(),
+    password_confirmation: draft.confirm.trim(),
   });
 }

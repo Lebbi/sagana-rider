@@ -217,7 +217,11 @@ export default function RiderForgotPasswordScreen() {
             )}
 
             {errorMessage ? (
-              <View style={styles.errorBanner}>
+              <View
+                style={styles.errorBanner}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+              >
                 <Ionicons name="alert-circle" size={16} color={d.required} />
                 <LoginText style={styles.errorBannerText}>{errorMessage}</LoginText>
               </View>

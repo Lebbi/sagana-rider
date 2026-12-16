@@ -7,7 +7,8 @@
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import { StatusBar, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, StatusBar, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AuthCornerOrnaments, LoginText } from "@/components/auth/BuyerAuthUi";
@@ -19,6 +20,12 @@ import { useT } from "@/lib/i18n";
 export default function RiderPendingScreen() {
   const { logout } = useUser();
   const t = useT();
+  // Log out waits on the server (best effort) before opening log in, so show it is busy.
+  const [leaving, setLeaving] = useState(false);
+  const handleLogout = () => {
+    setLeaving(true);
+    logout();
+  };
 
   return (
     <View style={styles.screen}>
@@ -34,12 +41,19 @@ export default function RiderPendingScreen() {
         <LoginText style={styles.body}>{t("pending.body")}</LoginText>
         <SaganaPressable
           style={styles.primaryButton}
-          onPress={logout}
+          onPress={handleLogout}
+          disabled={leaving}
           accessibilityRole="button"
+          accessibilityLabel={t("profile.logout")}
+          accessibilityState={{ disabled: leaving, busy: leaving }}
         >
-          <LoginText style={styles.primaryButtonText}>
-            {t("profile.logout")}
-          </LoginText>
+          {leaving ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <LoginText style={styles.primaryButtonText}>
+              {t("profile.logout")}
+            </LoginText>
+          )}
         </SaganaPressable>
       </SafeAreaView>
     </View>
