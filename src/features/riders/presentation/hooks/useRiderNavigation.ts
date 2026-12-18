@@ -10,6 +10,7 @@
 
 import { broadcastRiderLocation } from "@/lib/riderOrdersApi";
 import { getDirections } from "@/lib/routingApi";
+import { routeProgress, tripFraction } from "@/features/riders/presentation/utils/routeProgress";
 import type { GeoPoint, RouteResponse, RouteStep } from "@/types/maps";
 import * as Location from "expo-location";
 import { getCurrentPositionAsync, watchPositionAsync } from "@/lib/googleServices";
@@ -41,6 +42,10 @@ export interface UseRiderNavigationReturn {
   nextStep: RouteStep | null;
   distanceToNextStep: number; // meters
   etaMinutes: number;
+  /** Metres left on the route; 0 before a route and GPS fix exist. */
+  remainingDistance: number;
+  /** 0 to 1, measured against the first route to this destination. */
+  tripProgress: number;
   isRerouting: boolean;
   isLoadingRoute: boolean;
   /** No route yet, or the rider is farther than the reroute threshold from it. */
@@ -58,8 +63,8 @@ export interface UseRiderNavigationReturn {
 
 const GPS_UPDATE_INTERVAL = 3000; // 3 seconds
 const REROUTE_THRESHOLD = 50; // meters off route before rerouting
-const ARRIVAL_THRESHOLD = 50; // meters to destination = arrived
-const LOCATION_TASK_NAME = "rider-navigation-tracking";
+// Each reroute is a billed directions call; GPS drift near the line must not repeat it every tick.
+const REROUTE_COOLDOWN = 20000;
 
 // ============================================================
 // Hook
@@ -80,8 +85,9 @@ export function useRiderNavigation(
   >("idle");
 
   const [route, setRoute] = useState<RouteResponse | null>(null);
-  const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [distanceToNextStep, setDistanceToNextStep] = useState(0);
+  // First route's length per destination, so the progress bar survives reroutes.
+  const [startDistance, setStartDistance] = useState(0);
+  const startKeyRef = useRef("");
   const [isRerouting, setIsRerouting] = useState(false);
   const [isLoadingRoute, setIsLoadingRoute] = useState(false);
 
@@ -93,6 +99,11 @@ export function useRiderNavigation(
   // Set when a phase switch happens before a GPS fix is available;
   // the next watch tick flushes it and re-fetches the Phase 2 route.
   const pendingRerouteRef = useRef(false);
+  // The GPS watch callback outlives renders, so it reads the latest route and fetcher from refs.
+  const routeRef = useRef<RouteResponse | null>(null);
+  const fetchRouteRef = useRef<(origin: GeoPoint) => Promise<void>>(async () => {});
+  const reroutingRef = useRef(false);
+  const lastRerouteRef = useRef(0);
 
   // ----------------------------------------------------------
   // Request GPS permission
@@ -134,8 +145,11 @@ export function useRiderNavigation(
           mode: "driving",
         });
         setRoute(response);
-        setCurrentStepIndex(0);
-        setDistanceToNextStep(response.steps[0]?.distance ?? 0);
+        const key = `${destination.latitude},${destination.longitude}`;
+        if (startKeyRef.current !== key) {
+          startKeyRef.current = key;
+          setStartDistance(response.totalDistance);
+        }
       } catch (e: any) {
         // OSRM demo server is rate-limited and may return 502/503.
         // Non-blocking — the map still shows, just without a route line.
@@ -148,6 +162,29 @@ export function useRiderNavigation(
     },
     [destination],
   );
+
+  useEffect(() => {
+    routeRef.current = route;
+    fetchRouteRef.current = fetchRoute;
+  }, [route, fetchRoute]);
+
+  // ----------------------------------------------------------
+  // Auto-reroute (called from the GPS watch, so refs only)
+  // ----------------------------------------------------------
+
+  const rerouteIfOff = useCallback((currentPos: GeoPoint) => {
+    const current = routeRef.current;
+    if (!current?.polyline?.length || reroutingRef.current) return;
+    if (Date.now() - lastRerouteRef.current < REROUTE_COOLDOWN) return;
+    if (distanceToPolyline(currentPos, current.polyline) <= REROUTE_THRESHOLD) return;
+    lastRerouteRef.current = Date.now();
+    reroutingRef.current = true;
+    setIsRerouting(true);
+    fetchRouteRef.current(currentPos).finally(() => {
+      reroutingRef.current = false;
+      setIsRerouting(false);
+    });
+  }, []);
 
   // ----------------------------------------------------------
   // Start GPS tracking + navigation
@@ -232,8 +269,7 @@ export function useRiderNavigation(
             });
           }
 
-          // Track step progress
-          updateStepProgress(newLocation);
+          rerouteIfOff(newLocation);
         },
       );
 
@@ -244,7 +280,7 @@ export function useRiderNavigation(
       }
       setLocationStatus("failed");
     }
-  }, [requestLocationPermission, fetchRoute, orderId]);
+  }, [requestLocationPermission, fetchRoute, rerouteIfOff, orderId]);
 
   // ----------------------------------------------------------
   // Stop navigation
@@ -269,35 +305,6 @@ export function useRiderNavigation(
     setIsRerouting(false);
   }, [riderLocation, fetchRoute]);
 
-  // ----------------------------------------------------------
-  // Track step progress + auto-reroute
-  // ----------------------------------------------------------
-
-  const updateStepProgress = useCallback(
-    (currentPos: GeoPoint) => {
-      if (!route || route.steps.length === 0) return;
-
-      const currentStep = route.steps[currentStepIndex];
-      if (!currentStep) return;
-
-      // Distance to current step's end point
-      const distToEnd = haversineDistance(currentPos, currentStep.endCoord);
-      setDistanceToNextStep(distToEnd);
-
-      // Advance to next step if close enough
-      if (distToEnd < 30 && currentStepIndex < route.steps.length - 1) {
-        setCurrentStepIndex((prev) => prev + 1);
-      }
-
-      // Check if rider is off route (distance to polyline)
-      const distToRoute = distanceToPolyline(currentPos, route.polyline);
-      if (distToRoute > REROUTE_THRESHOLD && !isRerouting) {
-        setIsRerouting(true);
-        fetchRoute(currentPos).finally(() => setIsRerouting(false));
-      }
-    },
-    [route, currentStepIndex, isRerouting, fetchRoute],
-  );
 
   // ----------------------------------------------------------
   // Cleanup on unmount
@@ -329,11 +336,16 @@ export function useRiderNavigation(
   // Return
   // ----------------------------------------------------------
 
-  const currentStep = route?.steps[currentStepIndex] ?? null;
-  const nextStep = route?.steps[currentStepIndex + 1] ?? null;
+  const progress = route && riderLocation ? routeProgress(route, riderLocation) : null;
+  const stepIndex = progress?.stepIndex ?? 0;
+  const currentStep = route?.steps[stepIndex] ?? null;
+  const nextStep = route?.steps[stepIndex + 1] ?? null;
+  const distanceToNextStep = progress?.distanceToManeuver ?? currentStep?.distance ?? 0;
+  const remainingDistance = progress?.remainingDistance ?? route?.totalDistance ?? 0;
   const etaMinutes = route
-    ? Math.max(0, Math.ceil(route.totalDuration / 60))
+    ? Math.max(0, Math.ceil((progress?.remainingSeconds ?? route.totalDuration) / 60))
     : 0;
+  const tripProgress = progress ? tripFraction(remainingDistance, startDistance) : 0;
   const isOffRoute =
     !route?.polyline?.length ||
     (!!riderLocation &&
@@ -351,6 +363,8 @@ export function useRiderNavigation(
     nextStep,
     distanceToNextStep,
     etaMinutes,
+    remainingDistance,
+    tripProgress,
     isRerouting,
     isLoadingRoute,
     isOffRoute,

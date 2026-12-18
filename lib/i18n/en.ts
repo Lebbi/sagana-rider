@@ -222,6 +222,8 @@ export const en = {
   "nav.calculating": "Calculating route...",
   "nav.then": "Then: {instruction}",
   "nav.min": "min",
+  "nav.remaining": "{distance} left",
+  "nav.tripProgress": "Trip progress",
   "nav.arrivedSpoken": "You have arrived at your destination",
   "nav.arrive": "Arrive at your destination",
   "nav.departOnto": "Head toward {name}",

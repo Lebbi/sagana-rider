@@ -21,17 +21,10 @@ export const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-  etaBadgeOverlay: {
-    position: "absolute",
-    top: 100,
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    zIndex: 10,
-  },
+  // Under the top bar (minHeight 84), above the map buttons.
   turnByTurnOverlay: {
     position: "absolute",
-    bottom: 8,
+    top: 92,
     left: 12,
     right: 12,
     zIndex: 10,

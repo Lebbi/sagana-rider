@@ -57,6 +57,10 @@ interface NativeMapViewProps {
   heading?: number | null;
   /** Called when the rider drags the map, so the screen can stop following. */
   onUserPan?: () => void;
+  /** Navigation arrow (RID-43): where the rider faces, and the beam's half-width in degrees. Without it the small rider icon shows. */
+  riderArrow?: { heading: number; beamDegrees: number };
+  /** While following, map space hidden by overlays; the camera target sits in the middle of the rest. */
+  followPadding?: { top: number; bottom: number };
 }
 
 type MapStop = { point: GeoPoint; type: "pickup" | "delivery" };
@@ -101,6 +105,8 @@ export default function NativeMapView({
   followRider,
   heading,
   onUserPan,
+  riderArrow,
+  followPadding,
 }: NativeMapViewProps) {
   const mapCenter =
     (followRider ? riderLocation : null) ?? center ?? destination ?? DEFAULT_MAP_CENTER;
@@ -153,6 +159,8 @@ export default function NativeMapView({
       followRider={followRider}
       heading={heading}
       onUserPan={onUserPan}
+      riderArrow={riderArrow}
+      followPadding={followPadding}
     />
   );
 }
@@ -324,6 +332,8 @@ function NativeMap({
   followRider,
   heading,
   onUserPan,
+  riderArrow,
+  followPadding,
 }: NativeMapViewProps) {
   const mapRef = useRef<MapView>(null);
   const colors = useColors();
@@ -404,7 +414,12 @@ function NativeMap({
         style={styles.nativeMap}
         provider={PROVIDER_DEFAULT}
         initialRegion={region}
-        showsUserLocation={!!riderLocation}
+        showsUserLocation={!!riderLocation && !riderArrow}
+        mapPadding={
+          followRider && followPadding
+            ? { top: followPadding.top, bottom: followPadding.bottom, left: 0, right: 0 }
+            : undefined
+        }
         followsUserLocation={false}
         showsMyLocationButton={false}
         showsCompass={false}
@@ -457,8 +472,23 @@ function NativeMap({
           </Marker>
         ))}
 
+        {riderLocation && riderArrow ? (
+          <Marker
+            // A new beam width needs a fresh snapshot of the marker view.
+            key={`rider-arrow-${Math.round(riderArrow.beamDegrees)}`}
+            coordinate={riderLocation}
+            rotation={riderArrow.heading}
+            flat
+            anchor={{ x: 0.5, y: 0.5 }}
+            tracksViewChanges={false}
+            zIndex={10}
+          >
+            <RiderArrow beamDegrees={riderArrow.beamDegrees} />
+          </Marker>
+        ) : null}
+
         {/* Rider marker */}
-        {riderLocation && (
+        {riderLocation && !riderArrow && (
           <Marker
             coordinate={{
               latitude: riderLocation.latitude,
@@ -516,7 +546,55 @@ function NativeMap({
   );
 }
 
+const BEAM_LENGTH = 110;
+const MAX_BEAM_HALF = BEAM_LENGTH * Math.tan((60 * Math.PI) / 180);
+
+/** Big arrowhead pointing up, with a beam ahead whose width shows how sure the direction is. */
+function RiderArrow({ beamDegrees }: { beamDegrees: number }) {
+  const half = BEAM_LENGTH * Math.tan((beamDegrees * Math.PI) / 180);
+  return (
+    <View style={styles.arrowFrame}>
+      <View style={[styles.beam, { borderLeftWidth: half, borderRightWidth: half }]} />
+      <View style={styles.arrowHead}>
+        <MaterialIcons name="navigation" size={44} color="#FFFFFF" />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  arrowFrame: {
+    width: MAX_BEAM_HALF * 2,
+    height: BEAM_LENGTH * 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // A downward triangle whose tip is the frame's centre, so it fans out ahead of the arrow.
+  beam: {
+    position: "absolute",
+    top: 0,
+    width: 0,
+    height: 0,
+    borderTopWidth: BEAM_LENGTH,
+    borderTopColor: "rgba(8, 116, 52, 0.3)",
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+  },
+  arrowHead: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#087434",
+    borderWidth: 4,
+    borderColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 5,
+  },
   container: {
     flex: 1,
     overflow: "hidden",

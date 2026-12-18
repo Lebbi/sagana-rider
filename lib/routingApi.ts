@@ -275,9 +275,13 @@ const INSTRUCTIONS: Record<ManeuverType, [TextKey, TextKey]> = {
 };
 
 function formatInstruction(step: any, maneuverType: ManeuverType): string {
-  const name = step.name ?? "";
-  const [withName, withoutName] = INSTRUCTIONS[maneuverType] ?? INSTRUCTIONS.straight;
-  return name ? t(withName, { name }) : t(withoutName);
+  return stepInstruction({ maneuver: maneuverType, name: step.name ?? "" });
+}
+
+/** Instruction in the rider's language; the server's `instruction` text is English only. */
+export function stepInstruction(step: Pick<RouteStep, "maneuver" | "name">): string {
+  const [withName, withoutName] = INSTRUCTIONS[step.maneuver] ?? INSTRUCTIONS.straight;
+  return step.name ? t(withName, { name: step.name }) : t(withoutName);
 }
 
 // ============================================================

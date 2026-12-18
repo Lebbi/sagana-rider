@@ -12,6 +12,8 @@ import { fontFamily } from "@/constants/FontTheme";
 import { IconTheme, MaterialIcons } from "@/constants/IconTheme";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
+import { stepInstruction } from "@/lib/routingApi";
+import { formatDistance } from "@/features/riders/presentation/utils/routeProgress";
 import type { ManeuverType, RouteStep } from "@/types/maps";
 import * as Haptics from "expo-haptics";
 import * as Speech from "expo-speech";
@@ -29,6 +31,10 @@ export interface TurnByTurnCardProps {
   etaMinutes: number;
   /** Rider turned the voice off with the volume button. */
   muted?: boolean;
+  /** Trip done, 0 to 1. Shown as a bar when given. */
+  progress?: number;
+  /** Metres left on the trip, shown beside the bar. */
+  remainingDistance?: number;
 }
 
 // ============================================================
@@ -36,8 +42,8 @@ export interface TurnByTurnCardProps {
 // ============================================================
 
 const MANEUVER_ICONS: Record<ManeuverType, string> = {
-  "turn-left": "turn-slight-left",
-  "turn-right": "turn-slight-right",
+  "turn-left": "turn-left",
+  "turn-right": "turn-right",
   "turn-slight-left": "turn-slight-left",
   "turn-slight-right": "turn-slight-right",
   "turn-sharp-left": "turn-sharp-left",
@@ -46,7 +52,7 @@ const MANEUVER_ICONS: Record<ManeuverType, string> = {
   uturn: "u-turn-left",
   arrive: "location-on",
   depart: "navigation",
-  roundabout: "roundabout",
+  roundabout: "roundabout-right",
   merge: "merge",
   fork: "alt-route",
 };
@@ -61,6 +67,8 @@ export default function TurnByTurnCard({
   distanceToNextStep,
   etaMinutes,
   muted = false,
+  progress,
+  remainingDistance,
 }: TurnByTurnCardProps) {
   const colors = useColors();
   const t = useT();
@@ -93,19 +101,22 @@ export default function TurnByTurnCard({
     }
   }, []);
 
-  // Speak new instruction when step changes
-  useEffect(() => {
-    if (!currentStep) return;
+  // A step's maneuver happens where the step starts, so the turn ahead is the next step's.
+  const upcoming = nextStep ?? currentStep;
+  const upcomingText = upcoming ? stepInstruction(upcoming) : "";
 
-    const stepKey = `${currentStep.instruction}-${currentStep.distance}`;
+  // Speak the turn ahead once, as soon as it becomes the next one.
+  useEffect(() => {
+    if (!upcoming) return;
+
+    const stepKey = `${upcoming.maneuver}-${upcoming.name}-${upcoming.startCoord.latitude}-${upcoming.startCoord.longitude}`;
     if (lastSpokenStepRef.current === stepKey) return;
     lastSpokenStepRef.current = stepKey;
 
-    // Don't speak on depart (too early)
-    if (currentStep.maneuver === "depart" || muted) return;
+    if (upcoming.maneuver === "depart" || upcoming.maneuver === "arrive" || muted) return;
 
-    speakInstruction(currentStep.instruction);
-  }, [currentStep, speakInstruction, muted]);
+    speakInstruction(upcomingText);
+  }, [upcoming, upcomingText, speakInstruction, muted]);
 
   useEffect(() => {
     if (muted) Speech.stop();
@@ -134,9 +145,9 @@ export default function TurnByTurnCard({
     if (lastSpokenStepRef.current === stepKey) return;
     lastSpokenStepRef.current = stepKey;
 
-    speakInstruction(t("nav.arrivedSpoken"));
+    if (!muted) speakInstruction(t("nav.arrivedSpoken"));
     triggerHaptic("success");
-  }, [currentStep, speakInstruction, triggerHaptic]);
+  }, [currentStep, speakInstruction, triggerHaptic, muted]);
 
   // ----------------------------------------------------------
   // Render
@@ -144,7 +155,7 @@ export default function TurnByTurnCard({
 
   if (!currentStep) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.surface }]}>
+      <View style={[styles.card, styles.container, { backgroundColor: colors.surface }]}>
         <MaterialIcons
           name={IconTheme.navigation}
           size={scale(28)}
@@ -160,67 +171,70 @@ export default function TurnByTurnCard({
     );
   }
 
-  const iconName = MANEUVER_ICONS[currentStep.maneuver] ?? "navigation";
-  const distanceText =
-    distanceToNextStep > 0
-      ? distanceToNextStep < 1000
-        ? `${Math.round(distanceToNextStep)} m`
-        : `${(distanceToNextStep / 1000).toFixed(1)} km`
-      : currentStep.distance > 0
-        ? currentStep.distance < 1000
-          ? `${Math.round(currentStep.distance)} m`
-          : `${(currentStep.distance / 1000).toFixed(1)} km`
-        : "";
+  const iconName = MANEUVER_ICONS[upcoming!.maneuver] ?? "navigation";
+  const distanceText = formatDistance(distanceToNextStep);
+  const percent = Math.round((progress ?? 0) * 100);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface }]}>
-      {/* Maneuver icon */}
-      <View
-        style={[styles.iconWrap, { backgroundColor: colors.primaryContainer }]}
-      >
-        <MaterialIcons
-          name={iconName as any}
-          size={scale(28)}
-          color={colors.primary}
-        />
-      </View>
+    <View
+      style={[styles.card, { backgroundColor: colors.surface }]}
+      accessible
+      accessibilityRole="summary"
+      accessibilityLabel={`${distanceText}, ${upcomingText}. ${etaMinutes} ${t("nav.min")}`}
+    >
+      <View style={styles.container}>
+        <View style={[styles.iconWrap, { backgroundColor: colors.primary }]}>
+          <MaterialIcons name={iconName as any} size={scale(44)} color="#FFFFFF" />
+        </View>
 
-      {/* Instruction + distance */}
-      <View style={styles.textWrap}>
-        <Text
-          style={[styles.instructionText, { color: colors.text }]}
-          numberOfLines={2}
-        >
-          {currentStep.instruction}
-        </Text>
-        <View style={styles.metaRow}>
-          {distanceText ? (
-            <Text
-              style={[styles.distanceText, { color: colors.textSecondary }]}
-            >
-              {distanceText}
-            </Text>
-          ) : null}
-          {nextStep ? (
-            <Text
-              style={[styles.nextStepText, { color: colors.textMuted }]}
-              numberOfLines={1}
-            >
-              {t("nav.then", { instruction: nextStep.instruction })}
-            </Text>
-          ) : null}
+        <View style={styles.textWrap}>
+          <Text
+            style={[styles.distanceText, { color: colors.text }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+          >
+            {distanceText}
+          </Text>
+          <Text
+            style={[styles.instructionText, { color: colors.text }]}
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.3}
+          >
+            {upcomingText}
+          </Text>
+        </View>
+
+        <View style={styles.etaWrap}>
+          <Text style={[styles.etaText, { color: colors.primary }]} maxFontSizeMultiplier={1.3}>
+            {etaMinutes}
+          </Text>
+          <Text style={[styles.etaLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>
+            {t("nav.min")}
+          </Text>
         </View>
       </View>
 
-      {/* ETA */}
-      <View style={styles.etaWrap}>
-        <Text style={[styles.etaText, { color: colors.primary }]}>
-          {etaMinutes}
-        </Text>
-        <Text style={[styles.etaLabel, { color: colors.textSecondary }]}>
-          {t("nav.min")}
-        </Text>
-      </View>
+      {progress != null ? (
+        <View style={styles.progressRow}>
+          <View
+            style={[styles.progressTrack, { backgroundColor: colors.primaryContainer }]}
+            accessibilityRole="progressbar"
+            accessibilityLabel={t("nav.tripProgress")}
+            accessibilityValue={{ min: 0, max: 100, now: percent }}
+          >
+            <View style={[styles.progressFill, { width: `${percent}%`, backgroundColor: colors.primary }]} />
+          </View>
+          {remainingDistance != null ? (
+            <Text
+              style={[styles.remainingText, { color: colors.textSecondary }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+            >
+              {t("nav.remaining", { distance: formatDistance(remainingDistance) })}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -230,62 +244,75 @@ export default function TurnByTurnCard({
 // ============================================================
 
 const styles = StyleSheet.create({
+  card: {
+    borderRadius: scale(18),
+    paddingHorizontal: scale(14),
+    paddingVertical: verticalScale(12),
+    gap: verticalScale(10),
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 6,
+  },
   container: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: scale(14),
-    paddingVertical: verticalScale(12),
-    borderRadius: scale(16),
     gap: scale(12),
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 4,
   },
   iconWrap: {
-    width: scale(48),
-    height: scale(48),
-    borderRadius: scale(24),
+    width: scale(64),
+    height: scale(64),
+    borderRadius: scale(16),
     alignItems: "center",
     justifyContent: "center",
   },
   textWrap: {
     flex: 1,
-    gap: verticalScale(2),
+  },
+  distanceText: {
+    fontFamily: fontFamily.bold,
+    fontSize: scale(34),
+    fontWeight: "800",
+    lineHeight: scale(40),
   },
   instructionText: {
     fontFamily: fontFamily.semiBold,
-    fontSize: scale(15),
+    fontSize: scale(17),
     fontWeight: "600",
-  },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: scale(8),
-  },
-  distanceText: {
-    fontFamily: fontFamily.medium,
-    fontSize: scale(13),
-    fontWeight: "500",
-  },
-  nextStepText: {
-    fontFamily: fontFamily.regular,
-    fontSize: scale(12),
-    flex: 1,
   },
   etaWrap: {
     alignItems: "center",
     justifyContent: "center",
-    minWidth: scale(44),
+    minWidth: scale(48),
   },
   etaText: {
     fontFamily: fontFamily.bold,
-    fontSize: scale(20),
-    fontWeight: "700",
+    fontSize: scale(26),
+    fontWeight: "800",
   },
   etaLabel: {
-    fontFamily: fontFamily.regular,
-    fontSize: scale(10),
+    fontFamily: fontFamily.medium,
+    fontSize: scale(13),
+  },
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: scale(10),
+  },
+  progressTrack: {
+    flex: 1,
+    height: verticalScale(10),
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 999,
+  },
+  remainingText: {
+    fontFamily: fontFamily.semiBold,
+    fontSize: scale(14),
+    fontWeight: "600",
   },
 });

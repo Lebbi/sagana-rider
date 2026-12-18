@@ -28,7 +28,6 @@ import {
   SHEET_EXPANDED_OFFSET,
   getSheetStops,
 } from "@/features/riders/presentation/utils/sheetStops";
-import ETABadge from "@/features/riders/presentation/components/ETABadge";
 import InAppCallModal from "@/features/riders/presentation/components/InAppCallModal";
 import MapboxAttribution from "@/features/riders/presentation/components/MapboxAttribution";
 import NativeMapView from "@/features/riders/presentation/components/NativeMapView";
@@ -70,6 +69,9 @@ const VOICE_MUTED_KEY = "sagana.voiceMuted";
 const PEEK_HEIGHT_GUESS = 260;
 // Mapbox credit height (about 44) plus a gap above the sheet.
 const CREDIT_LIFT = 52;
+// Two 70 dp map buttons, the gap between them and a margin.
+const MAP_CONTROLS_HEIGHT = 156;
+const KEEP_AWAKE_TAG = "rider-navigation";
 
 const CANCEL_REASONS: { value: CancelReason; label: TextKey }[] = [
   { value: "vehicle_breakdown", label: "delivery.reasonBreakdown" },
@@ -168,7 +170,10 @@ export default function ActiveDeliveryPage() {
   const hasCompletedPhaseOneRef = useRef(false);
   const orderRef = useRef<RiderOrder | null>(null);
   const [voiceMuted, setVoiceMuted] = useState(false);
-  const [camera, setCamera] = useState<"route" | "follow" | "heading-up">("route");
+  // Navigation mode (RID-58): the map follows the rider, turned to where they ride.
+  const [camera, setCamera] = useState<"route" | "follow" | "heading-up">("heading-up");
+  const [mapHeight, setMapHeight] = useState(0);
+  const [bannerBottom, setBannerBottom] = useState(92);
 
   useEffect(() => {
     AsyncStorage.getItem(VOICE_MUTED_KEY)
@@ -323,11 +328,29 @@ export default function ActiveDeliveryPage() {
     destination: destination ?? DEFAULT_MAP_CENTER,
     destinationType: activePhase === 1 ? "pickup" : "delivery",
   });
-  const cameraHeading = useCameraHeading(
+  const { cameraHeading, arrowHeading, beamDegrees } = useCameraHeading(
+    !!order,
     camera === "heading-up",
     nav.riderHeading,
     nav.riderSpeed,
   );
+
+  // Screen stays on while delivering. expo-keep-awake ships inside expo (autolinked, not in
+  // package.json); required lazily like expo does, so a build without it can't crash here.
+  const hasOrder = !!order;
+  useEffect(() => {
+    if (!hasOrder) return;
+    let keepAwake: typeof import("expo-keep-awake") | null = null;
+    try {
+      keepAwake = require("expo-keep-awake");
+      keepAwake!.activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    } catch {
+      return;
+    }
+    return () => {
+      keepAwake?.deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+    };
+  }, [hasOrder]);
 
   // Start GPS tracking + route fetching only after the order loads
   // (destination is null until getRiderOrderById succeeds). Starting
@@ -365,19 +388,33 @@ export default function ActiveDeliveryPage() {
     sheetHeight - peekHeight,
   );
   const peekOffsetRef = useRef(peekOffset);
-  // Status strip + mapRightControls (top 92, two 70 buttons, gap 8) + 8.
-  const creditMinTop = insets.top + 256;
+  // Map buttons sit under the turn banner; the credit stops below them.
+  const controlsTop = bannerBottom + 8;
+  const creditMinTop = insets.top + controlsTop + MAP_CONTROLS_HEIGHT;
   peekOffsetRef.current = peekOffset;
 
   useEffect(() => {
     if (isSheetLowered && sheetHeight > 0) animateSheetTo(peekOffset);
   }, [isSheetLowered, sheetHeight, peekOffset, animateSheetTo]);
 
+  // A newly loaded order opens in navigation mode: sheet at peek, map full screen, heading-up.
   const loadedOrderId = order?.orderId;
   useEffect(() => {
-    setIsSheetLowered(false);
-    animateSheetTo(SHEET_DEFAULT_OFFSET);
+    setIsSheetLowered(!!loadedOrderId);
+    if (loadedOrderId) setCamera("heading-up");
+    else animateSheetTo(SHEET_DEFAULT_OFFSET);
   }, [loadedOrderId, animateSheetTo]);
+
+  // While following, keep the rider's arrow in the lower part of the map that the banner and sheet leave open (RID-43).
+  const sheetTop = (isSheetLowered ? peekOffset : SHEET_DEFAULT_OFFSET) - insets.top;
+  const followPadding = useMemo(() => {
+    if (!mapHeight || sheetTop <= bannerBottom) return undefined;
+    const target = bannerBottom + 0.65 * (sheetTop - bannerBottom);
+    return {
+      top: Math.round(2 * target - sheetTop),
+      bottom: Math.round(Math.max(0, mapHeight - sheetTop)),
+    };
+  }, [mapHeight, sheetTop, bannerBottom]);
 
   const handleMapPress = useCallback(() => {
     setIsSheetLowered(true);
@@ -809,7 +846,7 @@ export default function ActiveDeliveryPage() {
     <View style={styles.screen}>
       <SafeAreaView style={styles.safeArea} edges={["left", "right"]}>
         <View style={[styles.statusBarStrip, { height: insets.top }]} />
-        <View style={styles.mapArea}>
+        <View style={styles.mapArea} onLayout={(e) => setMapHeight(e.nativeEvent.layout.height)}>
           {/* LIVE MAP — replaces static PNG */}
           <View
             style={{ flex: 1 }}
@@ -829,28 +866,28 @@ export default function ActiveDeliveryPage() {
             followRider={camera !== "route"}
             heading={cameraHeading}
             onUserPan={() => setCamera("route")}
+            riderArrow={{ heading: arrowHeading, beamDegrees }}
+            followPadding={followPadding}
           />
           </View>
 
-          {/* No ETA until a route exists, and no route, ETA or directions to a placeholder point. */}
-          {!mapPinMissing && nav.route ? (
-            <View style={styles.etaBadgeOverlay}>
-              <ETABadge
-                minutes={nav.etaMinutes}
-                distanceKm={nav.route.totalDistance / 1000}
-                isNavigating={!!nav.riderLocation}
-              />
-            </View>
-          ) : null}
-
+          {/* No route, ETA or directions to a placeholder point. */}
           {!mapPinMissing ? (
-            <View style={styles.turnByTurnOverlay}>
+            <View
+              style={styles.turnByTurnOverlay}
+              onLayout={(e) => {
+                const { y, height } = e.nativeEvent.layout;
+                setBannerBottom(Math.round(y + height));
+              }}
+            >
               <TurnByTurnCard
                 currentStep={nav.currentStep}
                 nextStep={nav.nextStep}
                 distanceToNextStep={nav.distanceToNextStep}
                 etaMinutes={nav.etaMinutes}
                 muted={voiceMuted}
+                progress={nav.route && nav.riderLocation ? nav.tripProgress : undefined}
+                remainingDistance={nav.remainingDistance}
               />
             </View>
           ) : null}
@@ -942,7 +979,7 @@ export default function ActiveDeliveryPage() {
             </View>
           </View>
 
-          <View style={styles.mapRightControls}>
+          <View style={[styles.mapRightControls, { top: controlsTop }]}>
             <Pressable
               style={styles.mapControlButton}
               onPress={toggleVoice}

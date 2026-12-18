@@ -224,6 +224,8 @@ export const tl: Translation = {
   "nav.calculating": "Kinukuwenta ang ruta...",
   "nav.then": "Pagkatapos: {instruction}",
   "nav.min": "min",
+  "nav.remaining": "{distance} pa",
+  "nav.tripProgress": "Progreso ng biyahe",
   "nav.arrivedSpoken": "Nakarating ka na sa destinasyon mo",
   "nav.arrive": "Dumating sa destinasyon mo",
   "nav.departOnto": "Pumunta sa {name}",
