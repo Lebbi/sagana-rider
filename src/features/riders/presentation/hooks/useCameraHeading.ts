@@ -1,6 +1,5 @@
 import * as Location from "expo-location";
 import { useEffect, useState } from "react";
-import { Platform } from "react-native";
 
 // About 5 km/h. Below it the GPS course is noise, so the compass decides.
 const MOVING_SPEED = 1.5;
@@ -23,17 +22,12 @@ export function pickCameraHeading(
 /**
  * Half-width of the rider's direction beam in degrees (RID-43): narrow when the
  * direction is trustworthy, wide when the compass needs calibrating.
- * Android reports calibration as 0 (none) to 3 (high); iOS reports error in degrees.
+ * expo-location reports calibration as 0 (none) to 3 (high) on both Android and iOS.
  */
-export function beamHalfAngle(
-  accuracy: number | null,
-  moving: boolean,
-  os: string = Platform.OS,
-): number {
+export function beamHalfAngle(accuracy: number | null, moving: boolean): number {
   if (moving) return 12; // GPS course, not the compass
   if (accuracy == null || accuracy < 0) return 60;
-  if (os === "ios") return Math.max(12, Math.min(60, accuracy));
-  return [60, 45, 30, 15][Math.max(0, Math.min(3, Math.round(accuracy)))];
+  return [60, 45, 30, 15][Math.min(3, Math.round(accuracy))];
 }
 
 export interface RiderHeading {

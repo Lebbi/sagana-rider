@@ -37,6 +37,9 @@ export interface TurnByTurnCardProps {
   remainingDistance?: number;
 }
 
+// Metres before a turn at which its instruction is spoken.
+const SPEAK_WITHIN = 200;
+
 // ============================================================
 // Maneuver → Icon mapping
 // ============================================================
@@ -105,9 +108,9 @@ export default function TurnByTurnCard({
   const upcoming = nextStep ?? currentStep;
   const upcomingText = upcoming ? stepInstruction(upcoming) : "";
 
-  // Speak the turn ahead once, as soon as it becomes the next one.
+  // Speak the turn ahead once, when it is close enough to act on.
   useEffect(() => {
-    if (!upcoming) return;
+    if (!upcoming || distanceToNextStep > SPEAK_WITHIN) return;
 
     const stepKey = `${upcoming.maneuver}-${upcoming.name}-${upcoming.startCoord.latitude}-${upcoming.startCoord.longitude}`;
     if (lastSpokenStepRef.current === stepKey) return;
@@ -116,7 +119,7 @@ export default function TurnByTurnCard({
     if (upcoming.maneuver === "depart" || upcoming.maneuver === "arrive" || muted) return;
 
     speakInstruction(upcomingText);
-  }, [upcoming, upcomingText, speakInstruction, muted]);
+  }, [upcoming, upcomingText, distanceToNextStep, speakInstruction, muted]);
 
   useEffect(() => {
     if (muted) Speech.stop();

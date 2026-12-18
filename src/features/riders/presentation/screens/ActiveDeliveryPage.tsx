@@ -69,8 +69,8 @@ const VOICE_MUTED_KEY = "sagana.voiceMuted";
 const PEEK_HEIGHT_GUESS = 260;
 // Mapbox credit height (about 44) plus a gap above the sheet.
 const CREDIT_LIFT = 52;
-// Two 70 dp map buttons, the gap between them and a margin.
-const MAP_CONTROLS_HEIGHT = 156;
+// One row of 70 dp map buttons and a margin; a row keeps them above the sheet on small phones.
+const MAP_CONTROLS_HEIGHT = 78;
 const KEEP_AWAKE_TAG = "rider-navigation";
 
 const CANCEL_REASONS: { value: CancelReason; label: TextKey }[] = [

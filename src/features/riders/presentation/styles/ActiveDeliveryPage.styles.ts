@@ -85,6 +85,7 @@ export const styles = StyleSheet.create({
     position: "absolute",
     top: 92,
     right: 12,
+    flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },

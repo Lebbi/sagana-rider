@@ -22,21 +22,15 @@ describe("pickCameraHeading", () => {
 
 describe("beamHalfAngle", () => {
   it("is narrow while the GPS course gives the direction", () => {
-    expect(beamHalfAngle(0, true, "android")).toBe(12);
+    expect(beamHalfAngle(0, true)).toBe(12);
   });
 
-  it("widens as Android's compass calibration drops", () => {
-    expect([3, 2, 1, 0].map((level) => beamHalfAngle(level, false, "android"))).toEqual([15, 30, 45, 60]);
-  });
-
-  it("uses iOS heading error in degrees, kept between 12 and 60", () => {
-    expect(beamHalfAngle(5, false, "ios")).toBe(12);
-    expect(beamHalfAngle(25, false, "ios")).toBe(25);
-    expect(beamHalfAngle(90, false, "ios")).toBe(60);
+  it("widens as compass calibration drops", () => {
+    expect([3, 2, 1, 0].map((level) => beamHalfAngle(level, false))).toEqual([15, 30, 45, 60]);
   });
 
   it("is widest with no compass reading", () => {
-    expect(beamHalfAngle(null, false, "android")).toBe(60);
-    expect(beamHalfAngle(-1, false, "ios")).toBe(60);
+    expect(beamHalfAngle(null, false)).toBe(60);
+    expect(beamHalfAngle(-1, false)).toBe(60);
   });
 });

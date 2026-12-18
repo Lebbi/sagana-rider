@@ -57,6 +57,11 @@ describe("routeProgress", () => {
     expect(p.remainingDistance).toBeCloseTo(0, 0);
   });
 
+  it("counts a rider stopped just short of the end as arrived", () => {
+    expect(routeProgress(route, at(985))!.stepIndex).toBe(2);
+    expect(routeProgress(route, at(950))!.stepIndex).toBe(1);
+  });
+
   it("returns null with no line or no steps", () => {
     expect(routeProgress({ ...route, polyline: [] }, at(0))).toBeNull();
     expect(routeProgress({ ...route, steps: [] }, at(0))).toBeNull();

@@ -65,6 +65,8 @@ const GPS_UPDATE_INTERVAL = 3000; // 3 seconds
 const REROUTE_THRESHOLD = 50; // meters off route before rerouting
 // Each reroute is a billed directions call; GPS drift near the line must not repeat it every tick.
 const REROUTE_COOLDOWN = 20000;
+// A rider parked off the road (a farm yard) must not reroute again until they move.
+const REROUTE_MIN_MOVE = 30;
 
 // ============================================================
 // Hook
@@ -104,6 +106,7 @@ export function useRiderNavigation(
   const fetchRouteRef = useRef<(origin: GeoPoint) => Promise<void>>(async () => {});
   const reroutingRef = useRef(false);
   const lastRerouteRef = useRef(0);
+  const lastRouteOriginRef = useRef<GeoPoint | null>(null);
 
   // ----------------------------------------------------------
   // Request GPS permission
@@ -137,6 +140,7 @@ export function useRiderNavigation(
   const fetchRoute = useCallback(
     async (origin: GeoPoint) => {
       if (!destination) return;
+      lastRouteOriginRef.current = origin;
       setIsLoadingRoute(true);
       try {
         const response = await getDirections({
@@ -145,7 +149,7 @@ export function useRiderNavigation(
           mode: "driving",
         });
         setRoute(response);
-        const key = `${destination.latitude},${destination.longitude}`;
+        const key = `${orderId}:${destination.latitude},${destination.longitude}`;
         if (startKeyRef.current !== key) {
           startKeyRef.current = key;
           setStartDistance(response.totalDistance);
@@ -160,7 +164,7 @@ export function useRiderNavigation(
         setIsLoadingRoute(false);
       }
     },
-    [destination],
+    [destination, orderId],
   );
 
   useEffect(() => {
@@ -176,6 +180,8 @@ export function useRiderNavigation(
     const current = routeRef.current;
     if (!current?.polyline?.length || reroutingRef.current) return;
     if (Date.now() - lastRerouteRef.current < REROUTE_COOLDOWN) return;
+    const from = lastRouteOriginRef.current;
+    if (from && haversineDistance(from, currentPos) < REROUTE_MIN_MOVE) return;
     if (distanceToPolyline(currentPos, current.polyline) <= REROUTE_THRESHOLD) return;
     lastRerouteRef.current = Date.now();
     reroutingRef.current = true;
@@ -251,7 +257,7 @@ export function useRiderNavigation(
           // Flush a deferred phase-switch reroute once, then clear it.
           if (pendingRerouteRef.current) {
             pendingRerouteRef.current = false;
-            fetchRoute(newLocation);
+            fetchRouteRef.current(newLocation);
           }
 
           // Broadcast to backend (throttled)

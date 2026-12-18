@@ -481,6 +481,7 @@ function NativeMap({
             flat
             anchor={{ x: 0.5, y: 0.5 }}
             tracksViewChanges={false}
+            tappable={false}
             zIndex={10}
           >
             <RiderArrow beamDegrees={riderArrow.beamDegrees} />

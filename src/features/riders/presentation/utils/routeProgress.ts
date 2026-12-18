@@ -12,6 +12,8 @@ export interface RouteProgress {
 }
 
 const EARTH_RADIUS = 6371000;
+// GPS rarely lands exactly on the route's last point; this close counts as arrived.
+const ARRIVED_WITHIN = 30;
 const toRad = (deg: number) => (deg * Math.PI) / 180;
 
 /** Local flat projection in metres around `origin`; accurate enough for a few km. */
@@ -66,10 +68,16 @@ export function routeProgress(route: RouteResponse, position: GeoPoint): RoutePr
     }
   }
 
+  const remainingDistance = Math.max(0, route.totalDistance * (1 - fraction));
+  if (remainingDistance < ARRIVED_WITHIN) {
+    stepIndex = route.steps.length - 1;
+    stepEnd = along;
+  }
+
   return {
     stepIndex,
     distanceToManeuver: Math.max(0, stepEnd - along),
-    remainingDistance: Math.max(0, route.totalDistance * (1 - fraction)),
+    remainingDistance,
     remainingSeconds: Math.max(0, route.totalDuration * (1 - fraction)),
   };
 }
