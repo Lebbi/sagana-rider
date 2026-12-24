@@ -39,7 +39,7 @@ import { useRiderNavigation } from "@/features/riders/presentation/hooks/useRide
 import { afterPickup, isBeforePickup } from "@/lib/deliveryStage";
 import { cancelOrder, getRiderOrderById, getRiderOrders } from "@/lib/riderOrdersApi";
 import type { CancelReason } from "@/lib/riderOrdersApi";
-import { hasPendingFor, sendOrQueueStatus } from "@/lib/riderOutbox";
+import { getOutbox, hasPendingFor, sendOrQueueStatus } from "@/lib/riderOutbox";
 import { showSaganaToast } from "@/components/ui/saganaToastConfig";
 import { handleApiError, handleApiSuccess } from "@/utils/errorHandler";
 import { t, useT, type TextKey } from "@/lib/i18n";
@@ -237,6 +237,8 @@ export default function ActiveDeliveryPage() {
       setIsLoading(true);
       (async () => {
         try {
+          // Read before the fetch, as the saved pickup may be sent in between.
+          const saved = await getOutbox();
           const orders = await getRiderOrders();
           if (!mounted) return;
           const activeStatuses = [
@@ -257,8 +259,7 @@ export default function ActiveDeliveryPage() {
               return;
             }
           }
-          const pickupSaved = !!active && (await hasPendingFor(active.orderId));
-          if (mounted) loadOrder(active ?? null, pickupSaved);
+          loadOrder(active ?? null, saved.some((e) => e.orderId === active?.orderId));
         } catch (e) {
           if (__DEV__) console.warn("[ActiveDelivery] Failed to fetch active order:", e);
           // Network failure — keep whatever state we had rather than
@@ -295,6 +296,8 @@ export default function ActiveDeliveryPage() {
       while (attempt < 3) {
         attempt++;
         try {
+          // Read before the fetch, as the saved pickup may be sent in between.
+          const pickupSaved = await hasPendingFor(numericOrderId);
           const fetched = await getRiderOrderById(numericOrderId);
           if (cancelled) return;
           // The server also opens orders nobody has accepted (RID-60); those are not a delivery yet.
@@ -305,8 +308,7 @@ export default function ActiveDeliveryPage() {
             loadOrder(null);
             return;
           }
-          const pickupSaved = await hasPendingFor(fetched.orderId);
-          if (!cancelled) loadOrder(fetched, pickupSaved);
+          loadOrder(fetched, pickupSaved);
           return;
         } catch (e: any) {
           if (__DEV__)

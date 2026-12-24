@@ -59,6 +59,7 @@ jest.mock("@/lib/riderOrdersApi", () => ({
   cancelOrder: jest.fn(),
 }));
 jest.mock("@/lib/riderOutbox", () => ({
+  getOutbox: async () => [],
   hasPendingFor: async () => mockSaved,
   sendOrQueueStatus: (...args: unknown[]) => mockSend(...args),
 }));
@@ -199,8 +200,17 @@ describe("buyer details after pickup (RID-71)", () => {
 
   it("keeps a rider who reopens the app on the way to the buyer", async () => {
     mockSaved = true;
+    // The saved pickup goes out while the order is being fetched.
+    mockGetOrder.mockImplementationOnce(async () => {
+      const before = serverOrder();
+      mockSaved = false;
+      mockServer.status = "to_delivery";
+      return before;
+    });
     tree = await open();
-    expect(texts(tree)).toContain(WAITING);
+    expect(texts(tree)).not.toContain("ITEMS TO COLLECT");
+    await run(10000);
+    expect(texts(tree)).toContain("BUYER-PHONE");
   });
 
   it("goes back to the pickup when the server refuses the saved one", async () => {
