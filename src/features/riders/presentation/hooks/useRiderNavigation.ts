@@ -22,7 +22,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface UseRiderNavigationParams {
   orderId: number;
-  destination: GeoPoint;
+  /** null while there is no real pin to go to. */
+  destination: GeoPoint | null;
   destinationType: "pickup" | "delivery";
 }
 

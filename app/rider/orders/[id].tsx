@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { IconTheme, MaterialIcons } from "@/constants/IconTheme";
 import { fontFamily } from "@/constants/FontTheme";
+import { isBeforePickup } from "@/lib/deliveryStage";
 import { t, useT } from "@/lib/i18n";
 import { getRiderOrderById } from "@/lib/riderOrdersApi";
 import { acceptOrder } from "@/lib/riderOrdersApi";
@@ -391,6 +392,7 @@ export default function RiderOrderDetailScreen() {
               </View>
             </View>
             {isPreAccept && <Text style={styles.detailLabel}>{t("orderDetails.afterAccept")}</Text>}
+            {isBeforePickup(order.status) && <Text style={styles.detailLabel}>{t("orderDetails.afterPickup")}</Text>}
             {!!order.delivery.noteToRider && (
               <View style={styles.detailRow}>
                 <MaterialIcons name={IconTheme.message} size={20} color={colors.primary} />

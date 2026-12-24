@@ -11,21 +11,23 @@
  */
 
 import api from "@/lib/api";
+import { isBeforePickup } from "@/lib/deliveryStage";
 import type { DeliveryStatus, RiderOrder } from "@/types/maps";
 
 const USE_MOCK = false;
 
 /**
  * Contact details are only for a delivery in progress, whatever the server sends:
- * the farmer's from accept on (RID-69), the buyer's from accept until the order
- * is delivered or cancelled (RID-67, RID-68). Mirrors RiderOrderResource.
+ * the farmer's from accept until delivered (RID-69, RID-73), kept on a cancelled order
+ * for returns; the buyer's from pickup until the order is delivered or cancelled
+ * (RID-67, RID-68, RID-71). Mirrors RiderOrderResource.
  */
 function hideContactDetails(order: RiderOrder): RiderOrder {
-  const waiting = order.status === "searching";
-  if (!waiting && order.status !== "delivered" && order.status !== "cancelled") return order;
+  const hideFarmer = order.status === "searching" || order.status === "delivered";
+  if (!hideFarmer && order.status !== "cancelled" && !isBeforePickup(order.status)) return order;
   return {
     ...order,
-    pickup: waiting
+    pickup: hideFarmer
       ? {
           ...order.pickup,
           farmerPhone: "",

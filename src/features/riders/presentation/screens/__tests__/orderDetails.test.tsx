@@ -72,7 +72,7 @@ describe("order details (RID-60)", () => {
     mockGetOrder.mockResolvedValue(order("searching"));
     mockAccept.mockResolvedValue({ success: true });
     const tree = await open();
-    expect(texts(tree)).toContain("You see the exact address and phone number after you accept.");
+    expect(texts(tree)).toContain("You see the farm’s address and phone after you accept, and the buyer’s after pickup.");
     expect(texts(tree)).not.toContain("BUYER-PHONE");
     expect(texts(tree)).not.toContain("FARM-PHONE");
     expect(texts(tree)).toContain("₱210.00");
@@ -81,9 +81,20 @@ describe("order details (RID-60)", () => {
     act(() => tree.unmount());
   });
 
-  it("has no Accept, and shows the buyer's phone, once the order is the rider's", async () => {
-    mockGetOrder.mockResolvedValue(order("accepted"));
+  it("says when the buyer's details come while the rider goes to the farm (RID-71)", async () => {
+    const before = order("accepted");
+    mockGetOrder.mockResolvedValue({ ...before, delivery: { ...before.delivery, buyerPhone: "" } });
     const tree = await open();
+    expect(texts(tree)).toContain("FARM-PHONE");
+    expect(texts(tree)).toContain("You see the buyer’s address and phone after pickup.");
+    expect(texts(tree)).not.toContain("ACCEPT DELIVERY");
+    act(() => tree.unmount());
+  });
+
+  it("has no Accept, and shows the buyer's phone, after pickup", async () => {
+    mockGetOrder.mockResolvedValue(order("to_delivery"));
+    const tree = await open();
+    expect(texts(tree)).not.toContain("You see the buyer’s address and phone after pickup.");
     expect(texts(tree)).toContain("BUYER-PHONE");
     expect(texts(tree)).not.toContain("ACCEPT DELIVERY");
     act(() => tree.unmount());

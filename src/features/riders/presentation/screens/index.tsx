@@ -42,6 +42,7 @@ import { handleApiError, handleApiSuccess } from "@/utils/errorHandler";
 import type { GeoPoint, RiderOrder } from "@/types/maps";
 import { useRiderLocation, calculateDistance } from "@/features/riders/presentation/hooks/useRiderLocation";
 import OrderPreviewSheet from "@/features/riders/presentation/components/OrderPreviewSheet";
+import { isBeforePickup } from "@/lib/deliveryStage";
 import { usablePoint } from "@/features/riders/presentation/utils/orderPreview";
 import { getOrderCardRoute } from "@/features/riders/presentation/utils/orderNavigation";
 
@@ -66,8 +67,9 @@ function formatAddressShort(addr: {
 
 /** Formats a RiderOrder into the display shape used by the card component. */
 function toOrderCard(order: RiderOrder, isActive: boolean, riderLoc?: GeoPoint) {
-  // RID-67: no buyer phone, street, note or pin until a rider accepts.
   const isAvailable = order.status === "searching";
+  // RID-67, RID-71: no buyer phone, street, note or pin until the pickup.
+  const buyerHidden = isAvailable || isBeforePickup(order.status);
   const dropoff = order.delivery.address;
   const pickupDistance = riderLoc && !order.pickup.address.coordinatesMissing && order.pickup.address.latitude && order.pickup.address.longitude
     ? calculateDistance(riderLoc, {
@@ -75,7 +77,7 @@ function toOrderCard(order: RiderOrder, isActive: boolean, riderLoc?: GeoPoint) 
         longitude: order.pickup.address.longitude,
       })
     : null;
-  const dropoffDistance = riderLoc && !isAvailable && !dropoff.coordinatesMissing && dropoff.latitude && dropoff.longitude
+  const dropoffDistance = riderLoc && !buyerHidden && !dropoff.coordinatesMissing && dropoff.latitude && dropoff.longitude
     ? calculateDistance(riderLoc, {
         latitude: dropoff.latitude,
         longitude: dropoff.longitude,
@@ -87,13 +89,17 @@ function toOrderCard(order: RiderOrder, isActive: boolean, riderLoc?: GeoPoint) 
     orderId: order.orderId,
     orderNumber: order.orderNumber,
     amountLabel: `₱${order.shippingFee.toFixed(2)}`,
-    recipientLabel: isAvailable ? order.delivery.buyerName : `${order.delivery.buyerName} ${order.delivery.buyerPhone}`,
+    recipientLabel: buyerHidden ? order.delivery.buyerName : `${order.delivery.buyerName} ${order.delivery.buyerPhone}`,
     pickupLabel: order.pickup.farmerName,
     pickupDistanceLabel: formatAddressShort(order.pickup.address),
     pickupDistance,
-    dropoffLabel: formatAddressShort(isAvailable ? { ...dropoff, street: "", coordinatesMissing: false } : dropoff),
+    dropoffLabel: formatAddressShort(buyerHidden ? { ...dropoff, street: "", coordinatesMissing: false } : dropoff),
     dropoffDistance,
-    dropoffDistanceLabel: isAvailable ? t("orderDetails.afterAccept") : (order.delivery.noteToRider ?? ""),
+    dropoffDistanceLabel: isAvailable
+      ? t("orderDetails.afterAccept")
+      : buyerHidden
+        ? t("orderDetails.afterPickup")
+        : (order.delivery.noteToRider ?? ""),
     isActive,
     status: order.status,
   };
@@ -482,7 +488,11 @@ export default function DriverHomepageScreen() {
   // Destination for the mini-map — from the active order, or null when idle.
   // Center on the rider's live GPS when idle (fallback to the service-area
   // default if no fix yet), and on the delivery destination when on a delivery.
-  const mapDestination: GeoPoint | null = activeOrder ? usablePoint(activeOrder.delivery.address) : null;
+  // Before pickup that is the farm; the buyer's pin comes after it (RID-71).
+  const headingToFarm = !!activeOrder && isBeforePickup(activeOrder.status);
+  const mapDestination: GeoPoint | null = activeOrder
+    ? usablePoint((headingToFarm ? activeOrder.pickup : activeOrder.delivery).address)
+    : null;
   // Center on the delivery when on a delivery, otherwise on the rider's
   // live GPS (falling back to the service-area default until a fix arrives).
   const mapCenter: GeoPoint = mapDestination ?? riderLocation ?? DEFAULT_MAP_CENTER;
@@ -598,7 +608,7 @@ export default function DriverHomepageScreen() {
               riderLocation={riderLocation ?? null}
               riderHeading={null}
               destination={mapDestination}
-              destinationType="delivery"
+              destinationType={headingToFarm ? "pickup" : "delivery"}
               center={mapCenter}
               areaPins={availablePins}
               isDarkMode={false}

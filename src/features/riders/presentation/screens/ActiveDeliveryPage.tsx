@@ -36,10 +36,10 @@ import NativeMapView from "@/features/riders/presentation/components/NativeMapVi
 import TurnByTurnCard from "@/features/riders/presentation/components/TurnByTurnCard";
 import { useCameraHeading } from "@/features/riders/presentation/hooks/useCameraHeading";
 import { useRiderNavigation } from "@/features/riders/presentation/hooks/useRiderNavigation";
-import { DEFAULT_MAP_CENTER } from "@/lib/mapTiles";
+import { afterPickup, isBeforePickup } from "@/lib/deliveryStage";
 import { cancelOrder, getRiderOrderById, getRiderOrders } from "@/lib/riderOrdersApi";
 import type { CancelReason } from "@/lib/riderOrdersApi";
-import { sendOrQueueStatus } from "@/lib/riderOutbox";
+import { hasPendingFor, sendOrQueueStatus } from "@/lib/riderOutbox";
 import { showSaganaToast } from "@/components/ui/saganaToastConfig";
 import { handleApiError, handleApiSuccess } from "@/utils/errorHandler";
 import { t, useT, type TextKey } from "@/lib/i18n";
@@ -76,6 +76,7 @@ const MAP_CONTROLS_HEIGHT = 78;
 const TOP_BAR_HEIGHT_GUESS = 104;
 const SHORT_SCREEN_HEIGHT = 700;
 const KEEP_AWAKE_TAG = "rider-navigation";
+const BUYER_DETAILS_RETRY_MS = 10000;
 
 const CANCEL_REASONS: { value: CancelReason; label: TextKey }[] = [
   { value: "vehicle_breakdown", label: "delivery.reasonBreakdown" },
@@ -142,6 +143,12 @@ function MapPinNote() {
   );
 }
 
+/** Phase 2 before the server has the pickup, and so before it gives the buyer's details (RID-71). */
+function BuyerPendingNote() {
+  const t = useT();
+  return <Text style={styles.baseText}>{t("delivery.buyerPending")}</Text>;
+}
+
 /** RID-35 dialer, kept as the backup to in-app calls. */
 function openDialer(phone: string) {
   const number = phone.replace(/[^\d+]/g, "");
@@ -206,9 +213,9 @@ export default function ActiveDeliveryPage() {
     orderRef.current = order;
   }, [order]);
 
-  const loadOrder = useCallback((next: RiderOrder | null) => {
-    const pickupStatuses = ["accepted", "to_pickup", "arrived_pickup"];
-    const inPhaseTwo = !!next && !pickupStatuses.includes(next.status);
+  // pickupSaved: the pickup is done but still waiting on this phone for signal.
+  const loadOrder = useCallback((next: RiderOrder | null, pickupSaved = false) => {
+    const inPhaseTwo = !!next && (pickupSaved || !isBeforePickup(next.status));
     setOrder(next);
     setCheckedItems(next ? next.pickup.items.map(() => false) : []);
     setActivePhase(inPhaseTwo ? 2 : 1);
@@ -242,8 +249,16 @@ export default function ActiveDeliveryPage() {
           ];
           const active = orders.find((o) => activeStatuses.includes(o.status));
           // Same order refetched on focus keeps the rider's in-progress photos.
-          if (active?.orderId === orderRef.current?.orderId && active?.status === orderRef.current?.status) return;
-          loadOrder(active ?? null);
+          if (active?.orderId === orderRef.current?.orderId) {
+            if (active?.status === orderRef.current?.status) return;
+            // Already on the way to the buyer: only the order itself is newer.
+            if (active && hasCompletedPhaseOneRef.current && !isBeforePickup(active.status)) {
+              setOrder(active);
+              return;
+            }
+          }
+          const pickupSaved = !!active && (await hasPendingFor(active.orderId));
+          if (mounted) loadOrder(active ?? null, pickupSaved);
         } catch (e) {
           if (__DEV__) console.warn("[ActiveDelivery] Failed to fetch active order:", e);
           // Network failure — keep whatever state we had rather than
@@ -290,7 +305,8 @@ export default function ActiveDeliveryPage() {
             loadOrder(null);
             return;
           }
-          loadOrder(fetched);
+          const pickupSaved = await hasPendingFor(fetched.orderId);
+          if (!cancelled) loadOrder(fetched, pickupSaved);
           return;
         } catch (e: any) {
           if (__DEV__)
@@ -314,13 +330,46 @@ export default function ActiveDeliveryPage() {
     };
   }, [numericOrderId, loadOrder]);
 
-  // Determine destination based on phase
-  const destination: GeoPoint | null = useMemo(() => {
-    if (!order) return null;
-    const addr =
-      activePhase === 1 ? order.pickup.address : order.delivery.address;
-    return { latitude: addr.latitude, longitude: addr.longitude };
-  }, [order, activePhase]);
+  // RID-71: the server gives the buyer's details once it has the pickup, so the order loaded
+  // before it has none. A pickup saved without signal gets there later: keep asking until then.
+  const pickupDone = activePhase === 2 || showPhaseTransition;
+  const buyerPending = !!order && pickupDone && isBeforePickup(order.status);
+  const loadedOrderId = order?.orderId;
+  useEffect(() => {
+    if (!buyerPending || !loadedOrderId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      try {
+        // Read before the fetch: once the saved pickup is gone, the server has answered it.
+        const stillSaved = await hasPendingFor(loadedOrderId);
+        const fresh = await getRiderOrderById(loadedOrderId);
+        if (cancelled) return;
+        const next = afterPickup(fresh.status, stillSaved);
+        // Only the order changes, so the delivery photos and the phase stay.
+        if (next === "show") return setOrder(fresh);
+        if (next === "redo") return loadOrder(fresh);
+        if (next === "close") return loadOrder(null);
+      } catch {
+        // No signal; the next try gets it.
+      }
+      if (!cancelled) timer = setTimeout(load, BUYER_DETAILS_RETRY_MS);
+    };
+    void load();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [buyerPending, loadedOrderId, loadOrder]);
+
+  // Determine destination based on phase. None without a real pin, so no route is asked for.
+  const target = activePhase === 1 ? order?.pickup.address : order?.delivery.address;
+  const targetLat = target?.coordinatesMissing ? undefined : target?.latitude;
+  const targetLng = target?.coordinatesMissing ? undefined : target?.longitude;
+  const destination: GeoPoint | null = useMemo(
+    () => (targetLat == null || targetLng == null ? null : { latitude: targetLat, longitude: targetLng }),
+    [targetLat, targetLng],
+  );
 
   // After pickup the farmer is no longer the destination, but riders still want their pin on the map.
   const farmerStop = useMemo(() => {
@@ -332,7 +381,7 @@ export default function ActiveDeliveryPage() {
   // Start navigation hook
   const nav = useRiderNavigation({
     orderId: numericOrderId,
-    destination: destination ?? DEFAULT_MAP_CENTER,
+    destination,
     destinationType: activePhase === 1 ? "pickup" : "delivery",
   });
   const { cameraHeading, arrowHeading, beamDegrees } = useCameraHeading(
@@ -360,15 +409,14 @@ export default function ActiveDeliveryPage() {
   }, [hasOrder]);
 
   // Start GPS tracking + route fetching only after the order loads
-  // (destination is null until getRiderOrderById succeeds). Starting
-  // before that sends a routing request to DEFAULT_MAP_CENTER — wasted
-  // bandwidth and confusing logs.
+  // (destination is null until getRiderOrderById succeeds). A newer copy of
+  // the same order must not restart GPS; the hook reroutes when the pin changes.
   useEffect(() => {
-    if (!order) return;
+    if (!loadedOrderId) return;
     nav.startNavigation();
     return () => nav.stopNavigation();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order]);
+  }, [loadedOrderId]);
 
   const translateY = useRef(new Animated.Value(SHEET_DEFAULT_OFFSET)).current;
   const dragStartYRef = useRef(SHEET_DEFAULT_OFFSET);
@@ -415,7 +463,6 @@ export default function ActiveDeliveryPage() {
   }, [isSheetLowered, sheetHeight, peekOffset, animateSheetTo]);
 
   // A newly loaded order opens in navigation mode: sheet at peek, map full screen, heading-up.
-  const loadedOrderId = order?.orderId;
   useEffect(() => {
     setIsSheetLowered(!!loadedOrderId);
     if (loadedOrderId) setCamera("heading-up");
@@ -874,9 +921,7 @@ export default function ActiveDeliveryPage() {
             route={mapPinMissing ? null : nav.route}
             riderLocation={nav.riderLocation}
             riderHeading={nav.riderHeading}
-            destination={
-              destination ?? { latitude: 15.0319, longitude: 120.6894 }
-            }
+            destination={destination}
             destinationType={activePhase === 1 ? "pickup" : "delivery"}
             extraStops={farmerStop}
             isDarkMode={isDarkMode}
@@ -1089,6 +1134,7 @@ export default function ActiveDeliveryPage() {
                 </>
               ) : (
                 <>
+                  {buyerPending && <BuyerPendingNote />}
                   <CashToCollectCard order={order} />
                   {isShortScreen ? (
                     <View style={styles.peekButtonRow}>
@@ -1241,7 +1287,7 @@ export default function ActiveDeliveryPage() {
                 </Text>
               </View>
 
-              {mapPinMissing && <MapPinNote />}
+              {buyerPending ? <BuyerPendingNote /> : mapPinMissing && <MapPinNote />}
 
               {order.delivery.noteToRider ? (
                 <Text style={styles.baseText}>

@@ -38,13 +38,13 @@ const fullOrder = (status: string) => ({
 
 const FARMER_PRIVATE = ["FARM-PHONE", "Purok 3", "Mango tree"];
 
-describe("contact details outside a delivery (RID-67, 68, 69)", () => {
+describe("contact details outside a delivery (RID-67, 68, 69, 71, 73)", () => {
   beforeEach(() => {
     mockGet.mockReset();
   });
 
   it("drops them from an unaccepted order in the list, and keeps the area, fare and cash", async () => {
-    mockGet.mockResolvedValue({ data: [fullOrder("searching"), fullOrder("accepted")] });
+    mockGet.mockResolvedValue({ data: [fullOrder("searching"), fullOrder("picked_up")] });
     const [waiting, mine] = await getRiderOrders();
 
     for (const value of PRIVATE) expect(JSON.stringify(waiting)).not.toContain(value);
@@ -56,10 +56,10 @@ describe("contact details outside a delivery (RID-67, 68, 69)", () => {
       pickup: { farmerName: "Farm", address: { barangay: "Sta. Lucia", latitude: 15.05, longitude: 120.7 } },
     });
 
-    expect(mine).toEqual(fullOrder("accepted"));
+    expect(mine).toEqual(fullOrder("picked_up"));
   });
 
-  it("drops them when the order is opened by id, until it is accepted", async () => {
+  it("drops them when the order is opened by id, until it is picked up", async () => {
     mockGet.mockResolvedValue({ data: fullOrder("searching") });
     const waiting = JSON.stringify(await getRiderOrderById(7));
     for (const value of PRIVATE) expect(waiting).not.toContain(value);
@@ -68,7 +68,7 @@ describe("contact details outside a delivery (RID-67, 68, 69)", () => {
     expect(await getRiderOrderById(7)).toEqual(fullOrder("to_delivery"));
   });
 
-  it.each(["delivered", "cancelled"])("drops the buyer's once the order is %s, and keeps the rest", async (status) => {
+  it.each(["accepted", "to_pickup", "arrived_pickup", "cancelled"])("drops only the buyer's while the order is %s", async (status) => {
     mockGet.mockResolvedValue({ data: fullOrder(status) });
     const ended = await getRiderOrderById(7);
     for (const value of PRIVATE) expect(JSON.stringify(ended)).not.toContain(value);
@@ -77,6 +77,24 @@ describe("contact details outside a delivery (RID-67, 68, 69)", () => {
       shippingFee: 60,
       codAmount: 210,
       pickup: fullOrder(status).pickup,
+      delivery: { buyerName: "Test Buyer", address: { barangay: "San Agustin", city: "San Fernando" } },
+    });
+  });
+
+  it.each(["picked_up", "to_delivery", "arrived_delivery"])("keeps everything while the order is %s", async (status) => {
+    mockGet.mockResolvedValue({ data: fullOrder(status) });
+    expect(await getRiderOrderById(7)).toEqual(fullOrder(status));
+  });
+
+  it("drops both sides' once the order is delivered, and keeps the record", async () => {
+    mockGet.mockResolvedValue({ data: fullOrder("delivered") });
+    const ended = await getRiderOrderById(7);
+    for (const value of [...PRIVATE, ...FARMER_PRIVATE]) expect(JSON.stringify(ended)).not.toContain(value);
+    expect(ended).toMatchObject({
+      status: "delivered",
+      shippingFee: 60,
+      codAmount: 210,
+      pickup: { farmerName: "Farm", address: { barangay: "Sta. Lucia" } },
       delivery: { buyerName: "Test Buyer", address: { barangay: "San Agustin", city: "San Fernando" } },
     });
   });
