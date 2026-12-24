@@ -37,7 +37,9 @@ const fullOrder = (status: string) => ({
 });
 
 describe("buyer details before accept (RID-67)", () => {
-  beforeEach(() => mockGet.mockReset());
+  beforeEach(() => {
+    mockGet.mockReset();
+  });
 
   it("drops them from an unaccepted order in the list, and keeps the area, fare and cash", async () => {
     mockGet.mockResolvedValue({ data: [fullOrder("searching"), fullOrder("accepted")] });
