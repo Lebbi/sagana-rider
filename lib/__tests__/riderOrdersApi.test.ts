@@ -13,7 +13,7 @@ const fullOrder = (status: string) => ({
   status,
   shippingFee: 60,
   codAmount: 210,
-  pickup: { farmerName: "Farm", farmerPhone: "FARM-PHONE", address: { latitude: 15.05, longitude: 120.7, street: "Purok 3" }, items: [] },
+  pickup: { farmerName: "Farm", farmerPhone: "FARM-PHONE", address: { latitude: 15.05, longitude: 120.7, street: "Purok 3", barangay: "Sta. Lucia", landmarkNote: "Mango tree", recipientPhone: "FARM-PHONE" }, items: [] },
   delivery: {
     buyerId: 3,
     buyerName: "Test Buyer",
@@ -36,7 +36,9 @@ const fullOrder = (status: string) => ({
   },
 });
 
-describe("buyer details before accept (RID-67)", () => {
+const FARMER_PRIVATE = ["FARM-PHONE", "Purok 3", "Mango tree"];
+
+describe("contact details outside a delivery (RID-67, 68, 69)", () => {
   beforeEach(() => {
     mockGet.mockReset();
   });
@@ -47,7 +49,12 @@ describe("buyer details before accept (RID-67)", () => {
 
     for (const value of PRIVATE) expect(JSON.stringify(waiting)).not.toContain(value);
     expect(waiting.delivery.address).toMatchObject({ barangay: "San Agustin", city: "San Fernando", coordinatesMissing: true });
-    expect(waiting).toMatchObject({ shippingFee: 60, codAmount: 210, pickup: fullOrder("searching").pickup });
+    for (const value of FARMER_PRIVATE) expect(JSON.stringify(waiting)).not.toContain(value);
+    expect(waiting).toMatchObject({
+      shippingFee: 60,
+      codAmount: 210,
+      pickup: { farmerName: "Farm", address: { barangay: "Sta. Lucia", latitude: 15.05, longitude: 120.7 } },
+    });
 
     expect(mine).toEqual(fullOrder("accepted"));
   });
@@ -59,5 +66,18 @@ describe("buyer details before accept (RID-67)", () => {
 
     mockGet.mockResolvedValue({ data: fullOrder("to_delivery") });
     expect(await getRiderOrderById(7)).toEqual(fullOrder("to_delivery"));
+  });
+
+  it.each(["delivered", "cancelled"])("drops the buyer's once the order is %s, and keeps the rest", async (status) => {
+    mockGet.mockResolvedValue({ data: fullOrder(status) });
+    const ended = await getRiderOrderById(7);
+    for (const value of PRIVATE) expect(JSON.stringify(ended)).not.toContain(value);
+    expect(ended).toMatchObject({
+      status,
+      shippingFee: 60,
+      codAmount: 210,
+      pickup: fullOrder(status).pickup,
+      delivery: { buyerName: "Test Buyer", address: { barangay: "San Agustin", city: "San Fernando" } },
+    });
   });
 });

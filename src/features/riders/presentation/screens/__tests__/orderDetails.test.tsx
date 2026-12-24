@@ -74,6 +74,7 @@ describe("order details (RID-60)", () => {
     const tree = await open();
     expect(texts(tree)).toContain("You see the exact address and phone number after you accept.");
     expect(texts(tree)).not.toContain("BUYER-PHONE");
+    expect(texts(tree)).not.toContain("FARM-PHONE");
     expect(texts(tree)).toContain("₱210.00");
     await pressAccept(tree);
     expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/tabs/ActiveDeliveryPage", params: { orderId: "7" } });
@@ -85,6 +86,15 @@ describe("order details (RID-60)", () => {
     const tree = await open();
     expect(texts(tree)).toContain("BUYER-PHONE");
     expect(texts(tree)).not.toContain("ACCEPT DELIVERY");
+    act(() => tree.unmount());
+  });
+
+  it("has no empty Contact row when the phones are hidden (RID-68, 69)", async () => {
+    const hidden = order("delivered");
+    mockGetOrder.mockResolvedValue({ ...hidden, pickup: { ...hidden.pickup, farmerPhone: "" }, delivery: { ...hidden.delivery, buyerPhone: "" } });
+    const tree = await open();
+    expect(texts(tree)).toContain("Buyer");
+    expect(texts(tree)).not.toContain("Contact");
     act(() => tree.unmount());
   });
 

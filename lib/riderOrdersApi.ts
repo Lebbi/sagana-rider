@@ -16,13 +16,22 @@ import type { DeliveryStatus, RiderOrder } from "@/types/maps";
 const USE_MOCK = false;
 
 /**
- * RID-67: until a rider accepts, the app keeps only the buyer's name and area,
- * whatever the server sends. Mirrors RiderOrderResource::beforeAccept.
+ * Contact details are only for a delivery in progress, whatever the server sends:
+ * the farmer's from accept on (RID-69), the buyer's from accept until the order
+ * is delivered or cancelled (RID-67, RID-68). Mirrors RiderOrderResource.
  */
-export function hideBuyerBeforeAccept(order: RiderOrder): RiderOrder {
-  if (order.status !== "searching") return order;
+function hideContactDetails(order: RiderOrder): RiderOrder {
+  const waiting = order.status === "searching";
+  if (!waiting && order.status !== "delivered" && order.status !== "cancelled") return order;
   return {
     ...order,
+    pickup: waiting
+      ? {
+          ...order.pickup,
+          farmerPhone: "",
+          address: { ...order.pickup.address, street: "", landmarkNote: "", recipientPhone: "" },
+        }
+      : order.pickup,
     delivery: {
       ...order.delivery,
       buyerPhone: "",
@@ -52,7 +61,7 @@ export async function getRiderOrders(
   if (USE_MOCK) return mockRiderOrders(status);
   const params = status ? { status } : {};
   const { data } = await api.get<RiderOrder[]>("/rider/orders", { params });
-  return data.map(hideBuyerBeforeAccept);
+  return data.map(hideContactDetails);
 }
 
 // ============================================================
@@ -66,7 +75,7 @@ export async function getRiderOrderById(orderId: number): Promise<RiderOrder> {
     return order;
   }
   const { data } = await api.get<RiderOrder>(`/rider/orders/${orderId}`);
-  return hideBuyerBeforeAccept(data);
+  return hideContactDetails(data);
 }
 
 // ============================================================

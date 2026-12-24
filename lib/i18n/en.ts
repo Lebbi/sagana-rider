@@ -174,6 +174,7 @@ export const en = {
   "chat.send": "Send message",
   "chat.empty": "No messages yet.",
   "chat.readOnly": "This delivery has ended, so this chat is read-only.",
+  "chat.closed": "This chat is closed because you are no longer on this delivery.",
   "chat.notOpen": "Chat opens once a rider accepts this delivery.",
   "chat.loadFailed": "Could not load the chat.",
   "chat.sendFailed": "Message not sent. Please try again.",

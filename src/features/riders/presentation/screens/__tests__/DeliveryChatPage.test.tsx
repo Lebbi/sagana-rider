@@ -6,6 +6,9 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 type Msg = { id: number; senderId: number; body: string; createdAt: string };
 const conflict = (error: string) => Object.assign(new Error("409"), { conflict: error });
 
+const closed = () => Object.assign(new Error("403"), { closed: true });
+const CLOSED = "This chat is closed because you are no longer on this delivery.";
+
 const mockOpen = jest.fn<(...a: unknown[]) => Promise<unknown>>();
 const mockList = jest.fn<(...a: unknown[]) => Promise<{ messages: Msg[]; meta: { readOnly: boolean } }>>();
 const mockSend = jest.fn<(...a: unknown[]) => Promise<Msg>>();
@@ -34,6 +37,7 @@ jest.mock("@/components/ui/saganaToastConfig", () => ({ showSaganaToast: jest.fn
 jest.mock("@/context/UserContext", () => ({ useUser: () => ({ user: { id: 7 } }) }));
 jest.mock("@/lib/riderChatApi", () => ({
   isDeliveryChatWith: (v: unknown) => v === "buyer" || v === "farmer",
+  isChatClosed: (e: { closed?: boolean }) => e?.closed === true,
   conflictMessage: (e: { conflict?: string }) => e?.conflict ?? null,
   openDeliveryChat: (...a: unknown[]) => mockOpen(...a),
   listMessages: (...a: unknown[]) => mockList(...a),
@@ -165,6 +169,30 @@ describe("delivery chat", () => {
     await act(async () => resolveSend(msg(9, 7, "Nasa labas na ako")));
     await settle();
     expect(texts(tree).filter((s) => s === "Nasa labas na ako")).toHaveLength(1);
+  });
+
+  it("clears the messages and stops polling once the rider is off the delivery (RID-70)", async () => {
+    mockList.mockResolvedValueOnce({ messages: [msg(1, 3, "Blue gate")], meta: { readOnly: false } });
+    const tree = await render();
+    expect(texts(tree)).toContain("Blue gate");
+    mockList.mockRejectedValue(closed());
+    await tick(2000);
+    expect(texts(tree)).toContain(CLOSED);
+    expect(texts(tree)).not.toContain("Blue gate");
+    expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+    await tick(20_000);
+    expect(mockList).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the chat is closed when it is opened or written to after that (RID-70)", async () => {
+    mockSend.mockRejectedValue(closed());
+    const open = await render();
+    await type(open, "Hello");
+    await pressSend(open);
+    expect(texts(open)).toContain(CLOSED);
+
+    mockOpen.mockRejectedValue(closed());
+    expect(texts(await render())).toContain(CLOSED);
   });
 
   it("turns read-only when a send is refused because the delivery ended", async () => {

@@ -321,13 +321,15 @@ export default function RiderOrderDetailScreen() {
                 <Text style={styles.detailValue}>{farmerName}</Text>
               </View>
             </View>
-            <View style={styles.detailRow}>
-              <MaterialIcons name={IconTheme.phone} size={20} color={colors.primary} />
-              <View style={styles.detailTextWrap}>
-                <Text style={styles.detailLabel}>{t("common.contact")}</Text>
-                <Text style={styles.detailValue}>{order.pickup.farmerPhone}</Text>
+            {!isPreAccept && !!order.pickup.farmerPhone && (
+              <View style={styles.detailRow}>
+                <MaterialIcons name={IconTheme.phone} size={20} color={colors.primary} />
+                <View style={styles.detailTextWrap}>
+                  <Text style={styles.detailLabel}>{t("common.contact")}</Text>
+                  <Text style={styles.detailValue}>{order.pickup.farmerPhone}</Text>
+                </View>
               </View>
-            </View>
+            )}
             <View style={styles.detailRow}>
               <MaterialIcons name={IconTheme.mapMarkerOutline} size={20} color={colors.primary} />
               <View style={styles.detailTextWrap}>
@@ -368,7 +370,7 @@ export default function RiderOrderDetailScreen() {
                 <Text style={styles.detailValue}>{order.delivery.buyerName}</Text>
               </View>
             </View>
-            {!isPreAccept && (
+            {!isPreAccept && !!order.delivery.buyerPhone && (
               <View style={styles.detailRow}>
                 <MaterialIcons name={IconTheme.phone} size={20} color={colors.primary} />
                 <View style={styles.detailTextWrap}>

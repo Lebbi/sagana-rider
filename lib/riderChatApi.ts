@@ -51,6 +51,10 @@ export function conflictMessage(error: unknown): string | null {
   return typeof text === "string" && text ? text : "";
 }
 
+/** The rider is no longer on this delivery, so the server closed the chat to them (RID-70). */
+export const isChatClosed = (error: unknown): boolean =>
+  isAxiosError(error) && error.response?.status === 403;
+
 // POST /api/orders/:id/delivery-chat
 export async function openDeliveryChat(
   orderId: number,

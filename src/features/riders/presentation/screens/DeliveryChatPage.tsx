@@ -30,6 +30,7 @@ import { useAndroidKeyboardLift } from "@/hooks/useAndroidKeyboardLift";
 import { useT } from "@/lib/i18n";
 import {
   conflictMessage,
+  isChatClosed,
   isDeliveryChatWith,
   listMessages,
   openDeliveryChat,
@@ -87,6 +88,11 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
     messagesRef.current = messages;
   }, [messages]);
 
+  const closeChat = useCallback(() => {
+    setMessages([]);
+    setLoad({ kind: "blocked", message: t("chat.closed") });
+  }, [t]);
+
   useEffect(() => {
     if (!withWhom || orderId <= 0) return;
     let cancelled = false;
@@ -100,6 +106,7 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
         setLoad({ kind: "ready", chat: opened });
       } catch (e) {
         if (cancelled) return;
+        if (isChatClosed(e)) return closeChat();
         const conflict = conflictMessage(e);
         setLoad(
           conflict === null
@@ -111,17 +118,22 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
     return () => {
       cancelled = true;
     };
-  }, [orderId, withWhom, attempt, t]);
+  }, [orderId, withWhom, attempt, t, closeChat]);
 
   const poll = useCallback(async () => {
     if (!chat) return;
-    const { messages: fresh, meta } = await listMessages(
-      chat.id,
-      latestMessageId(messagesRef.current),
-    );
-    setMessages((prev) => mergeMessages(prev, fresh));
-    setReadOnly(meta.readOnly);
-  }, [chat]);
+    try {
+      const { messages: fresh, meta } = await listMessages(
+        chat.id,
+        latestMessageId(messagesRef.current),
+      );
+      setMessages((prev) => mergeMessages(prev, fresh));
+      setReadOnly(meta.readOnly);
+    } catch (e) {
+      if (!isChatClosed(e)) throw e; // the poller backs off
+      closeChat();
+    }
+  }, [chat, closeChat]);
 
   usePollWhileActive(poll, {
     enabled: chat !== null && !readOnly,
@@ -145,7 +157,9 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
       setMessages((prev) => mergeMessages(prev.filter((m) => m.id !== tempId), [sent]));
     } catch (e) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
-      if (conflictMessage(e) !== null) {
+      if (isChatClosed(e)) {
+        closeChat();
+      } else if (conflictMessage(e) !== null) {
         setReadOnly(true);
       } else {
         setDraft(body);

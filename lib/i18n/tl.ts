@@ -176,6 +176,7 @@ export const tl: Translation = {
   "chat.send": "Ipadala ang mensahe",
   "chat.empty": "Wala pang mensahe.",
   "chat.readOnly": "Tapos na ang delivery na ito, kaya pagbasa na lang ang chat.",
+  "chat.closed": "Sarado na ang chat na ito dahil hindi na sa iyo ang delivery.",
   "chat.notOpen": "Magbubukas ang chat kapag may rider nang tumanggap ng delivery na ito.",
   "chat.loadFailed": "Hindi ma-load ang chat.",
   "chat.sendFailed": "Hindi naipadala ang mensahe. Pakisubukan ulit.",
