@@ -1,0 +1,61 @@
+name: RID-74 reproduction
+on:
+  push:
+    branches: [loop/r1-repro]
+permissions:
+  contents: read
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [9f88daeffc8322763d26294e899b5d4e1107c260, ad80628]
+    steps:
+      - uses: actions/checkout@v4
+      - name: App source
+        run: git clone -q https://github.com/Lebbi/sagana-rider.git src && git -C src checkout -q ${{ matrix.ref }} && git -C src log -1 --oneline
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - name: Room and memory
+        run: |
+          mkdir -p ~/.gradle && echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+      - name: Build the release app against the made-up server
+        env:
+          EXPO_PUBLIC_API_URL: http://10.0.2.2:4599/api
+          GOOGLE_MAPS_API_KEY: not-a-real-key
+          SENTRY_DISABLE_AUTO_UPLOAD: "true"
+          CI: "1"
+        run: |
+          cd src
+          sed -i 's#https://u.expo.dev/[a-z0-9-]*#http://10.0.2.2:4599/updates#' app.json
+          npm ci --silent
+          npx expo prebuild --platform android --no-install --clean
+          sed -i 's#<application #<application android:usesCleartextTraffic="true" #' android/app/src/main/AndroidManifest.xml
+          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --build-cache -q > build.log 2>&1 || { tail -60 build.log; exit 1; }
+          cp app/build/outputs/apk/release/app-release.apk ../../app.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: "apk-${{ matrix.ref }}", path: app.apk, retention-days: 2 }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 5
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "out-${{ matrix.ref }}", path: out/, retention-days: 3 }
