@@ -42,6 +42,7 @@ import { handleApiError, handleApiSuccess } from "@/utils/errorHandler";
 import type { GeoPoint, RiderOrder } from "@/types/maps";
 import { useRiderLocation, calculateDistance } from "@/features/riders/presentation/hooks/useRiderLocation";
 import OrderPreviewSheet from "@/features/riders/presentation/components/OrderPreviewSheet";
+import { usablePoint } from "@/features/riders/presentation/utils/orderPreview";
 import { getOrderCardRoute } from "@/features/riders/presentation/utils/orderNavigation";
 
 const BRAND_LOGO = require("@/assets/branding/sagana-wordform-logo.png");
@@ -65,16 +66,19 @@ function formatAddressShort(addr: {
 
 /** Formats a RiderOrder into the display shape used by the card component. */
 function toOrderCard(order: RiderOrder, isActive: boolean, riderLoc?: GeoPoint) {
+  // RID-67: no buyer phone, street, note or pin until a rider accepts.
+  const isAvailable = order.status === "searching";
+  const dropoff = order.delivery.address;
   const pickupDistance = riderLoc && !order.pickup.address.coordinatesMissing && order.pickup.address.latitude && order.pickup.address.longitude
     ? calculateDistance(riderLoc, {
         latitude: order.pickup.address.latitude,
         longitude: order.pickup.address.longitude,
       })
     : null;
-  const dropoffDistance = riderLoc && !order.delivery.address.coordinatesMissing && order.delivery.address.latitude && order.delivery.address.longitude
+  const dropoffDistance = riderLoc && !isAvailable && !dropoff.coordinatesMissing && dropoff.latitude && dropoff.longitude
     ? calculateDistance(riderLoc, {
-        latitude: order.delivery.address.latitude,
-        longitude: order.delivery.address.longitude,
+        latitude: dropoff.latitude,
+        longitude: dropoff.longitude,
       })
     : null;
 
@@ -83,13 +87,13 @@ function toOrderCard(order: RiderOrder, isActive: boolean, riderLoc?: GeoPoint) 
     orderId: order.orderId,
     orderNumber: order.orderNumber,
     amountLabel: `₱${order.shippingFee.toFixed(2)}`,
-    recipientLabel: `${order.delivery.buyerName} ${order.delivery.buyerPhone}`,
+    recipientLabel: isAvailable ? order.delivery.buyerName : `${order.delivery.buyerName} ${order.delivery.buyerPhone}`,
     pickupLabel: order.pickup.farmerName,
     pickupDistanceLabel: formatAddressShort(order.pickup.address),
     pickupDistance,
-    dropoffLabel: formatAddressShort(order.delivery.address),
+    dropoffLabel: formatAddressShort(isAvailable ? { ...dropoff, street: "", coordinatesMissing: false } : dropoff),
     dropoffDistance,
-    dropoffDistanceLabel: order.delivery.noteToRider ?? "",
+    dropoffDistanceLabel: isAvailable ? t("orderDetails.afterAccept") : (order.delivery.noteToRider ?? ""),
     isActive,
     status: order.status,
   };
@@ -134,7 +138,7 @@ function DriverOrderCardView({
 
       <View style={styles.routeRow}>
         <View style={[styles.routeDot, styles.pickupDot]} />
-        <View>
+        <View style={styles.routeTextWrap}>
           <Text style={styles.routeMainText}>{order.pickupLabel}</Text>
           <View style={styles.distanceRow}>
             <Text style={styles.routeSubText}>{order.pickupDistanceLabel}</Text>
@@ -151,7 +155,7 @@ function DriverOrderCardView({
 
       <View style={styles.routeRow}>
         <View style={[styles.routeDot, styles.dropoffDot]} />
-        <View>
+        <View style={styles.routeTextWrap}>
           <Text style={styles.routeMainText}>{order.dropoffLabel}</Text>
           <View style={styles.distanceRow}>
             <Text style={styles.routeSubText}>{order.dropoffDistanceLabel}</Text>
@@ -478,12 +482,7 @@ export default function DriverHomepageScreen() {
   // Destination for the mini-map — from the active order, or null when idle.
   // Center on the rider's live GPS when idle (fallback to the service-area
   // default if no fix yet), and on the delivery destination when on a delivery.
-  const mapDestination: GeoPoint | null = activeOrder
-    ? {
-        latitude: activeOrder.delivery.address.latitude,
-        longitude: activeOrder.delivery.address.longitude,
-      }
-    : null;
+  const mapDestination: GeoPoint | null = activeOrder ? usablePoint(activeOrder.delivery.address) : null;
   // Center on the delivery when on a delivery, otherwise on the rider's
   // live GPS (falling back to the service-area default until a fix arrives).
   const mapCenter: GeoPoint = mapDestination ?? riderLocation ?? DEFAULT_MAP_CENTER;

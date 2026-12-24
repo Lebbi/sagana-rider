@@ -15,6 +15,33 @@ import type { DeliveryStatus, RiderOrder } from "@/types/maps";
 
 const USE_MOCK = false;
 
+/**
+ * RID-67: until a rider accepts, the app keeps only the buyer's name and area,
+ * whatever the server sends. Mirrors RiderOrderResource::beforeAccept.
+ */
+export function hideBuyerBeforeAccept(order: RiderOrder): RiderOrder {
+  if (order.status !== "searching") return order;
+  return {
+    ...order,
+    delivery: {
+      ...order.delivery,
+      buyerPhone: "",
+      buyerPhoto: undefined,
+      noteToRider: "",
+      address: {
+        ...order.delivery.address,
+        latitude: 0,
+        longitude: 0,
+        coordinatesMissing: true,
+        street: "",
+        postalCode: null,
+        landmarkNote: "",
+        recipientPhone: "",
+      },
+    },
+  };
+}
+
 // ============================================================
 // GET /api/rider/orders?status=new
 // ============================================================
@@ -25,7 +52,7 @@ export async function getRiderOrders(
   if (USE_MOCK) return mockRiderOrders(status);
   const params = status ? { status } : {};
   const { data } = await api.get<RiderOrder[]>("/rider/orders", { params });
-  return data;
+  return data.map(hideBuyerBeforeAccept);
 }
 
 // ============================================================
@@ -39,7 +66,7 @@ export async function getRiderOrderById(orderId: number): Promise<RiderOrder> {
     return order;
   }
   const { data } = await api.get<RiderOrder>(`/rider/orders/${orderId}`);
-  return data;
+  return hideBuyerBeforeAccept(data);
 }
 
 // ============================================================

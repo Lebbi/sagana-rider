@@ -26,6 +26,7 @@ import { useRiderNavigation } from "@/features/riders/presentation/hooks/useRide
 import { useColors } from "@/hooks/useColors";
 import { t, useT } from "@/lib/i18n";
 import { useColorScheme } from "@/hooks/useColorScheme";
+import { usablePoint } from "@/features/riders/presentation/utils/orderPreview";
 import { getRiderOrders } from "@/lib/riderOrdersApi";
 import { optimizeRoute } from "@/lib/routingApi";
 import type { OptimizedStop, PasabayBatch } from "@/types/maps";
@@ -110,7 +111,10 @@ export default function PasabayNavigationScreen() {
         }
 
         // 2. Fetch available orders from the API
-        const availableOrders = await getRiderOrders("searching");
+        // The buyer's pin is hidden until accept (RID-67); never route to a placeholder.
+        const availableOrders = (await getRiderOrders("searching")).filter(
+          (o) => usablePoint(o.pickup.address) && usablePoint(o.delivery.address),
+        );
 
         if (!mounted) return;
 

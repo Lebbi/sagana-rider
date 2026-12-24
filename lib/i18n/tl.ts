@@ -119,7 +119,7 @@ export const tl: Translation = {
   "orderDetails.acceptCta": "TANGGAPIN ANG DELIVERY",
 
   "preview.pinNotSet": "{address}. Walang pin sa mapa, kumpirmahin sa tawag.",
-  "preview.routeUnavailable": "Walang available na ruta. Makikita ang mga stop sa pin.",
+  "preview.routeUnavailable": "Walang available na ruta. Ipinapakita ng pin ang bukid.",
   "preview.noPin": "Walang pin sa mapa ang order na ito.",
   "preview.close": "Isara ang preview ng order",
   "preview.products": "Mga Produkto ({count})",

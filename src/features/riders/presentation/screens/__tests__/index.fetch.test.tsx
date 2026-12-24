@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import React from "react";
 import { act, create } from "react-test-renderer";
-import { AppState } from "react-native";
+import { AppState, Text } from "react-native";
 
 const mockGetRiderOrders = jest.fn(async () => [] as unknown[]);
 const mockGetRiderSettings = jest.fn(async () => ({ autoAccept: false, isOnline: true }));
@@ -34,9 +34,10 @@ jest.mock("@/constants/IconTheme", () => ({
   IconTheme: new Proxy({}, { get: () => "x" }),
   MaterialIcons: () => null,
 }));
+const mockMap = jest.fn((_props: { destination: unknown }) => null);
 jest.mock("@/features/riders/presentation/components/NativeMapView", () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: { destination: unknown }) => mockMap(props),
 }));
 jest.mock("@/features/riders/presentation/components/OrderPreviewSheet", () => ({
   __esModule: true,
@@ -63,7 +64,7 @@ jest.mock("@/context/AutoAcceptContext", () => {
 });
 jest.mock("@/features/riders/presentation/hooks/useRiderLocation", () => ({
   useRiderLocation: () => ({ location: mockLocation, refreshLocation: jest.fn() }),
-  calculateDistance: () => 0,
+  calculateDistance: (_from: unknown, to: { latitude: number }) => to.latitude * 1000,
 }));
 jest.mock("@/lib/riderOrdersApi", () => ({
   getRiderOrders: () => mockGetRiderOrders(),
@@ -271,5 +272,64 @@ describe("last drop celebration", () => {
 
   it("stays quiet while another delivery is still active", async () => {
     expect(await homeAfterDrop([activeOrder])).toBe(false);
+  }, 20000);
+});
+
+describe("buyer details on the order card (RID-67)", () => {
+  const order = (status: string, coordinatesMissing = false) => ({
+    orderId: 9,
+    orderNumber: "SG-9",
+    status,
+    shippingFee: 40,
+    pickup: { farmerName: "Farm", address: { street: "Purok 3", barangay: "", city: "", province: "", latitude: 14, longitude: 121 } },
+    delivery: {
+      buyerName: "Test Buyer",
+      buyerPhone: "BUYER-PHONE",
+      noteToRider: "Blue gate",
+      address: {
+        street: "123 Mabini St", barangay: "San Agustin", city: "San Fernando", province: "Pampanga",
+        latitude: 15, longitude: 120, coordinatesMissing,
+      },
+    },
+  });
+
+  async function homeText(orders: unknown[]) {
+    mockLocation = { latitude: 14, longitude: 121 };
+    mockMap.mockClear();
+    mockGetRiderOrders.mockImplementation(async () => orders);
+    let tree!: ReturnType<typeof create>;
+    await act(async () => {
+      tree = create(<HomeScreen />);
+    });
+    await flush();
+    const text = tree.root.findAllByType(Text).map((n) => [n.props.children].flat().join("")).join("\n");
+    await act(async () => tree.unmount());
+    mockLocation = null;
+    mockGetRiderOrders.mockImplementation(async () => []);
+    return text;
+  }
+
+  it("shows only the name and area before accept, and no drop-off distance", async () => {
+    const text = await homeText([order("searching")]);
+    for (const value of ["BUYER-PHONE", "123 Mabini", "Blue gate", "map pin not set", "15.0 km away"]) {
+      expect(text).not.toContain(value);
+    }
+    expect(text).toContain("Test Buyer");
+    expect(text).toContain("San Agustin, San Fernando, Pampanga");
+    expect(text).toContain("You see the exact address and phone number after you accept.");
+    expect(text).toContain("14.0 km away");
+  }, 20000);
+
+  it("shows everything on the rider's own order", async () => {
+    const text = await homeText([order("accepted")]);
+    for (const value of ["BUYER-PHONE", "123 Mabini St, San Agustin", "Blue gate", "15.0 km away"]) {
+      expect(text).toContain(value);
+    }
+    expect(mockMap.mock.lastCall?.[0].destination).toEqual({ latitude: 15, longitude: 120 });
+  }, 20000);
+
+  it("never draws a placeholder as the buyer's pin", async () => {
+    await homeText([order("accepted", true)]);
+    expect(mockMap.mock.lastCall?.[0].destination).toBeNull();
   }, 20000);
 });

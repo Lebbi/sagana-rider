@@ -257,6 +257,7 @@ export const stylesFactory = (colors: ReturnType<typeof useColors>) =>
     dropoffDot: {
       backgroundColor: colors.success,
     },
+    routeTextWrap: { flex: 1 },
     routeMainText: {
       fontFamily: fontFamily.medium,
       fontWeight: fontWeight.medium,
@@ -264,6 +265,7 @@ export const stylesFactory = (colors: ReturnType<typeof useColors>) =>
       color: colors.textDark,
     },
     routeSubText: {
+      flexShrink: 1,
       marginTop: 1,
       fontFamily: fontFamily.regular,
       fontWeight: fontWeight.regular,

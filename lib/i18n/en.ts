@@ -117,7 +117,7 @@ export const en = {
   "orderDetails.acceptCta": "ACCEPT DELIVERY",
 
   "preview.pinNotSet": "{address}. Map pin not set, confirm by phone.",
-  "preview.routeUnavailable": "Route unavailable. Pins show the stops.",
+  "preview.routeUnavailable": "Route unavailable. The pin shows the farm.",
   "preview.noPin": "Map pin not set for this order.",
   "preview.close": "Close order preview",
   "preview.products": "Products ({count})",

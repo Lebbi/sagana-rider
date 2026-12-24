@@ -2,7 +2,7 @@ import { MaterialIcons } from "@/constants/IconTheme";
 import { fontFamily } from "@/constants/FontTheme";
 import MapboxAttribution from "@/features/riders/presentation/components/MapboxAttribution";
 import NativeMapView from "@/features/riders/presentation/components/NativeMapView";
-import { getPreviewStops } from "@/features/riders/presentation/utils/orderPreview";
+import { getPreviewRoute } from "@/features/riders/presentation/utils/orderPreview";
 import { t, useT } from "@/lib/i18n";
 import { getDirections } from "@/lib/routingApi";
 import type { GeoPoint, OrderItem, PreciseAddress, RiderOrder, RouteResponse } from "@/types/maps";
@@ -30,6 +30,11 @@ const MUTED = "#6B6B6B";
 function addressLine(a: PreciseAddress): string {
   const text = [a.street, a.barangay, a.city].filter(Boolean).join(", ") || t("common.addressPending");
   return a.coordinatesMissing ? t("preview.pinNotSet", { address: text }) : text;
+}
+
+/** The buyer's area only: this sheet is always for an order nobody has accepted (RID-67). */
+function areaLine(a: PreciseAddress): string {
+  return [a.barangay, a.city].filter(Boolean).join(", ") || t("common.addressPending");
 }
 
 function itemLine(i: OrderItem): string {
@@ -85,45 +90,32 @@ export default function OrderPreviewSheet({
   const insets = useSafeAreaInsets();
   const t = useT();
   const isDarkMode = useColorScheme() === "dark";
-  const { pickup, delivery, legs } = useMemo(
-    () => getPreviewStops(order, riderLocation),
+  const { pickup, request } = useMemo(
+    () => getPreviewRoute(order, riderLocation),
     [order, riderLocation],
   );
 
   // Round the key so GPS jitter does not refetch the route on every fix.
-  const routeKey = legs.length
-    ? legs
-        .map(({ request: r }) =>
-          [r.origin, r.destination]
-            .map((p) => `${p.latitude.toFixed(3)},${p.longitude.toFixed(3)}`)
-            .join(">"),
-        )
-        .join("|")
+  const routeKey = request
+    ? [request.origin, request.destination]
+        .map((p) => `${p.latitude.toFixed(3)},${p.longitude.toFixed(3)}`)
+        .join(">")
     : null;
   const [route, setRoute] = useState<RouteResponse | null>(null);
-  const [legMeters, setLegMeters] = useState<number[]>([]);
   const [routeState, setRouteState] = useState<"loading" | "ready" | "unavailable">("loading");
 
   useEffect(() => {
-    if (!legs.length) {
+    if (!request) {
       setRoute(null);
-      setLegMeters([]);
       setRouteState("unavailable");
       return;
     }
     let cancelled = false;
     setRouteState("loading");
-    Promise.all(legs.map((l) => getDirections(l.request)))
-      .then((results) => {
+    getDirections(request)
+      .then((result) => {
         if (cancelled) return;
-        setLegMeters(results.map((r) => r.totalDistance));
-        setRoute({
-          polyline: results.flatMap((r) => r.polyline),
-          totalDistance: results.reduce((n, r) => n + r.totalDistance, 0),
-          totalDuration: results.reduce((n, r) => n + r.totalDuration, 0),
-          steps: results.flatMap((r) => r.steps),
-          legs: results.flatMap((r) => r.legs),
-        });
+        setRoute(result);
         setRouteState("ready");
       })
       .catch(() => {
@@ -134,15 +126,9 @@ export default function OrderPreviewSheet({
     return () => {
       cancelled = true;
     };
-    // routeKey stands in for legs, which are rebuilt on every GPS fix.
+    // routeKey stands in for request, which is rebuilt on every GPS fix.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeKey]);
-
-  const toFarmer = legMeters[legs.findIndex((l) => l.to === "farmer")];
-  const toBuyer = legMeters[legs.findIndex((l) => l.to === "buyer")];
-
-  const destination = delivery ?? pickup;
-  const extraStops = pickup && delivery ? [{ point: pickup, type: "pickup" as const }] : undefined;
 
   const sheetDrag = useSheetDrag(onClose, { canDismiss: !accepting });
   return (
@@ -153,16 +139,15 @@ export default function OrderPreviewSheet({
             route={route}
             riderLocation={riderLocation}
             riderHeading={null}
-            destination={destination}
-            destinationType={delivery ? "delivery" : "pickup"}
-            extraStops={extraStops}
+            destination={pickup}
+            destinationType="pickup"
             isDarkMode={isDarkMode}
           />
           <MapboxAttribution style={styles.mapCredit} />
           {routeState === "unavailable" && (
             <View style={[styles.mapNote, { top: insets.top + 64 }]}>
               <Text style={styles.mapNoteText}>
-                {legs.length ? t("preview.routeUnavailable") : t("preview.noPin")}
+                {pickup ? t("preview.routeUnavailable") : t("preview.noPin")}
               </Text>
             </View>
           )}
@@ -183,10 +168,6 @@ export default function OrderPreviewSheet({
             <Text style={styles.fare}>{`₱${order.shippingFee.toFixed(2)}`}</Text>
             {routeState === "loading" ? (
               <ActivityIndicator size="small" color={GREEN} />
-            ) : route ? (
-              <Text style={styles.total}>
-                {`${km(route.totalDistance)}, ${Math.max(1, Math.round(route.totalDuration / 60))} min`}
-              </Text>
             ) : null}
           </View>
 
@@ -194,15 +175,15 @@ export default function OrderPreviewSheet({
             color={PICKUP}
             title={order.pickup.farmerName}
             address={addressLine(order.pickup.address)}
-            distance={toFarmer != null ? km(toFarmer) : undefined}
+            distance={route ? `${km(route.totalDistance)}, ${Math.max(1, Math.round(route.totalDuration / 60))} min` : undefined}
           />
           <StopRow
             color={DELIVERY}
             title={order.delivery.buyerName}
-            address={addressLine(order.delivery.address)}
-            distance={toBuyer != null ? km(toBuyer) : undefined}
+            address={areaLine(order.delivery.address)}
             last
           />
+          <Text style={styles.afterAccept}>{t("orderDetails.afterAccept")}</Text>
 
           <Text style={styles.itemsLabel}>{t("preview.products", { count: order.pickup.items.length })}</Text>
           <ScrollView style={styles.items} showsVerticalScrollIndicator={false}>
@@ -281,7 +262,6 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   fare: { fontFamily: fontFamily.bold, fontSize: 24, color: GREEN },
-  total: { fontFamily: fontFamily.medium, fontSize: 14, color: MUTED },
   stopRow: { flexDirection: "row", alignItems: "flex-start" },
   spine: { width: 20, alignItems: "center", alignSelf: "stretch" },
   stopDot: { width: 14, height: 14, borderRadius: 7, marginTop: 4 },
@@ -289,6 +269,7 @@ const styles = StyleSheet.create({
   stopText: { flex: 1, paddingLeft: 10, paddingBottom: 12 },
   stopTitle: { fontFamily: fontFamily.bold, fontSize: 16, color: INK },
   stopAddress: { fontFamily: fontFamily.medium, fontSize: 13, color: MUTED, lineHeight: 18 },
+  afterAccept: { fontFamily: fontFamily.medium, fontSize: 13, color: MUTED, lineHeight: 18, marginBottom: 8 },
   stopDistance: { fontFamily: fontFamily.semiBold, fontSize: 14, color: INK, paddingLeft: 8 },
   itemsLabel: { fontFamily: fontFamily.semiBold, fontSize: 13, color: MUTED, marginTop: 4, marginBottom: 6 },
   items: { maxHeight: 108 },

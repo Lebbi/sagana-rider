@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import type { RiderOrder } from "@/types/maps";
-import { getPreviewStops } from "../orderPreview";
+import { getPreviewRoute } from "../orderPreview";
 
 const addr = (latitude: number, longitude: number, coordinatesMissing?: boolean) =>
   ({ latitude, longitude, coordinatesMissing } as never);
@@ -10,32 +10,23 @@ const order = (pickup: unknown, delivery: unknown) =>
 
 const rider = { latitude: 15.03, longitude: 120.68 };
 
-describe("getPreviewStops", () => {
-  it("routes rider to farmer, then farmer to buyer, as separate legs", () => {
-    const { legs, pickup, delivery } = getPreviewStops(
-      order(addr(15.04, 120.69), addr(15.05, 120.7)),
-      rider,
-    );
-    expect(legs.map((l) => l.to)).toEqual(["farmer", "buyer"]);
-    expect(legs[0].request).toMatchObject({ origin: rider, destination: pickup });
-    expect(legs[1].request).toMatchObject({ origin: pickup, destination: delivery });
+describe("getPreviewRoute", () => {
+  it("routes the rider to the farm and never to the buyer (RID-67)", () => {
+    const result = getPreviewRoute(order(addr(15.04, 120.69), addr(15.05, 120.7)), rider);
+    expect(result.request).toMatchObject({ origin: rider, destination: { latitude: 15.04, longitude: 120.69 } });
+    expect(JSON.stringify(result)).not.toContain("15.05");
   });
 
-  it("has only the farmer to buyer leg when the rider location is unknown", () => {
-    const { legs } = getPreviewStops(order(addr(15.04, 120.69), addr(15.05, 120.7)), null);
-    expect(legs.map((l) => l.to)).toEqual(["buyer"]);
+  it("keeps the farm pin but has no route when the rider location is unknown", () => {
+    expect(getPreviewRoute(order(addr(15.04, 120.69), addr(15.05, 120.7)), null)).toEqual({
+      pickup: { latitude: 15.04, longitude: 120.69 },
+      request: null,
+    });
   });
 
-  it("drops a stop whose map pin is not set and never routes to it", () => {
-    const { legs, delivery } = getPreviewStops(
-      order(addr(15.04, 120.69), addr(15.0319, 120.6894, true)),
-      rider,
-    );
-    expect(delivery).toBeNull();
-    expect(legs.map((l) => l.to)).toEqual(["farmer"]);
-  });
-
-  it("has no legs when the farmer pin is missing", () => {
-    expect(getPreviewStops(order(addr(0, 0), addr(15.05, 120.7)), rider).legs).toEqual([]);
+  it("has no pin and no route when the farm pin is a placeholder", () => {
+    const none = { pickup: null, request: null };
+    expect(getPreviewRoute(order(addr(15.0319, 120.6894, true), addr(15.05, 120.7)), rider)).toEqual(none);
+    expect(getPreviewRoute(order(addr(0, 0), addr(15.05, 120.7)), rider)).toEqual(none);
   });
 });
