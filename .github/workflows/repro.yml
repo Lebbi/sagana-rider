@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [9f88daeffc8322763d26294e899b5d4e1107c260, ad80628]
+        ref: [0495c18c26d5fb69b8cbf35e5b9ade76dbf40e41]
     steps:
       - uses: actions/checkout@v4
       - name: App source
