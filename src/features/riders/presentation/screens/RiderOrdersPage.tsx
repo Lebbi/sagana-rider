@@ -7,7 +7,7 @@
  * @see docs/maps-implementation-plan.md
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
     FlatList,
     Pressable,
@@ -33,7 +33,7 @@ import { useT, type TextKey } from "@/lib/i18n";
 import { ordersEmptyState } from "@/lib/riderEmptyStates";
 import { getRiderOrders } from "@/lib/riderOrdersApi";
 import type { DeliveryStatus, RiderOrder } from "@/types/maps";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 
 // ============================================================
 // Types & helpers
@@ -117,6 +117,8 @@ export default function RiderOrdersPage() {
 
   const [orders, setOrders] = useState<RiderOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // A refetch on focus keeps the list and its scroll position.
+  const showSkeleton = isLoading && orders.length === 0;
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -142,9 +144,12 @@ export default function RiderOrdersPage() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+  // Also on return from an order, so one just accepted or taken by another rider doesn't stay NEW (RID-60).
+  useFocusEffect(
+    useCallback(() => {
+      fetchOrders();
+    }, [fetchOrders]),
+  );
 
   // Filter orders by active tab
   const visibleOrders = useMemo(() => {
@@ -204,7 +209,7 @@ export default function RiderOrdersPage() {
         </View>
       );
     }
-    if (isLoading) {
+    if (showSkeleton) {
       return (
         <View
           style={stateStyles.skeletonList}
@@ -314,7 +319,7 @@ export default function RiderOrdersPage() {
         </View>
 
         <FlatList
-          data={isLoading || error || activeTab === "Pasabay" ? [] : visibleOrders}
+          data={showSkeleton || error || activeTab === "Pasabay" ? [] : visibleOrders}
           keyExtractor={(order) => String(order.orderId)}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}

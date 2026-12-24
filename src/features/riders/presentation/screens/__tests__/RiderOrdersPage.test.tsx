@@ -6,7 +6,10 @@ import { Text } from "react-native";
 let resolveOrders: (orders: unknown[]) => void = () => {};
 const mockNavigate = jest.fn();
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn(), navigate: mockNavigate }) }));
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ push: jest.fn(), navigate: mockNavigate }),
+  useFocusEffect: (cb: () => void) => require("react").useEffect(cb, [cb]),
+}));
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );

@@ -6,6 +6,11 @@ describe("getSheetStops", () => {
     expect(getSheetStops(520)).toEqual([110, 380, 520]);
   });
 
+  it("opens no higher than the bottom of a tall top bar", () => {
+    expect(getSheetStops(520, 170)).toEqual([170, 380, 520]);
+    expect(getSheetStops(380, 170)).toEqual([170, 380]);
+  });
+
   it("drops the default stop when peek sits on or above it", () => {
     expect(getSheetStops(380)).toEqual([110, 380]);
     expect(getSheetStops(300)).toEqual([110, 300]);

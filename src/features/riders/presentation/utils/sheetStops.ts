@@ -7,8 +7,8 @@ export const MIN_STOP_GAP = 24;
  * when peek sits on or above it (short screen, long item list), so peek never
  * hides it and the two stops never coincide.
  */
-export function getSheetStops(peekOffset: number): number[] {
+export function getSheetStops(peekOffset: number, expandedOffset = SHEET_EXPANDED_OFFSET): number[] {
   return peekOffset - SHEET_DEFAULT_OFFSET > MIN_STOP_GAP
-    ? [SHEET_EXPANDED_OFFSET, SHEET_DEFAULT_OFFSET, peekOffset]
-    : [SHEET_EXPANDED_OFFSET, peekOffset];
+    ? [expandedOffset, SHEET_DEFAULT_OFFSET, peekOffset]
+    : [expandedOffset, peekOffset];
 }

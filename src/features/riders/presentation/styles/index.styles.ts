@@ -47,6 +47,25 @@ export const stylesFactory = (colors: ReturnType<typeof useColors>) =>
     dutySwitch: {
       transform: [{ scaleX: 0.84 }, { scaleY: 0.84 }],
     },
+    waitingBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      minHeight: 48,
+      marginHorizontal: 14,
+      marginTop: 12,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 16,
+      backgroundColor: colors.success,
+    },
+    waitingText: {
+      flexShrink: 1,
+      fontFamily: fontFamily.semiBold,
+      fontWeight: fontWeight.semiBold,
+      fontSize: 13,
+      color: "#FFFFFF",
+    },
     autoAcceptRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -278,6 +297,19 @@ export const stylesFactory = (colors: ReturnType<typeof useColors>) =>
     ctaPillActive: {
       width: 156,
       backgroundColor: colors.success,
+    },
+    // Grows with its text; long labels and large text shrink to the card's width (RID-66).
+    acceptPill: {
+      minWidth: 156,
+      maxWidth: "100%",
+      minHeight: 40,
+      paddingHorizontal: 18,
+      paddingVertical: 6,
+      backgroundColor: colors.success,
+    },
+    acceptText: {
+      fontSize: 13,
+      color: "#FFFFFF",
     },
     ctaPillInactive: {
       width: 156,

@@ -21,10 +21,9 @@ export const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-  // Under the top bar (minHeight 84), above the map buttons.
+  // Under the top bar, above the map buttons; the screen sets `top` from the bar's height.
   turnByTurnOverlay: {
     position: "absolute",
-    top: 92,
     left: 12,
     right: 12,
     zIndex: 10,
@@ -37,16 +36,23 @@ export const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    minHeight: 84,
     borderBottomLeftRadius: 26,
     borderBottomRightRadius: 26,
     backgroundColor: "#CEEDB2",
     paddingHorizontal: 14,
-    paddingTop: 14,
-    paddingBottom: 12,
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 6,
+  },
+  topBarRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+  },
+  topBarPhone: {
+    flex: 1,
+    marginTop: 0,
+    paddingLeft: 4,
   },
   avatar: {
     width: 36,
@@ -229,6 +235,7 @@ export const styles = StyleSheet.create({
     gap: 7,
   },
   captureButtonCompact: {
+    marginTop: 12,
     minHeight: 72,
   },
   captureButtonText: {

@@ -19,6 +19,7 @@ import { getRiderOrderById } from "@/lib/riderOrdersApi";
 import { acceptOrder } from "@/lib/riderOrdersApi";
 import { askRiderPermissions } from "@/lib/permissionAsk";
 import { handleApiError, handleApiSuccess } from "@/utils/errorHandler";
+import { cashToCollect } from "@/lib/cashToCollect";
 import type { RiderOrder } from "@/types/maps";
 import {
   STATUS_TIMELINE,
@@ -101,7 +102,8 @@ export default function RiderOrderDetailScreen() {
         setOrder(data);
       } catch (e: any) {
         if (!mounted) return;
-        setError(e?.message ?? t("orderDetails.loadFailed"));
+        // 404: not this rider's and no longer on offer, so another rider has it or it was cancelled.
+        setError(t(e?.response?.status === 404 ? "orderDetails.unavailable" : "orderDetails.loadFailed"));
       } finally {
         if (mounted) setIsLoading(false);
       }
@@ -127,7 +129,10 @@ export default function RiderOrderDetailScreen() {
     } catch (e: any) {
       const status = e?.response?.status;
       const msg = e?.response?.data?.message;
-      if (status === 422) {
+      if (status === 404) {
+        // The server answers 404 once the order is off the list. Swap the page, so Accept can't be tapped again.
+        setError(t("orderDetails.unavailable"));
+      } else if (status === 422) {
         handleApiError(e, msg ?? t("orderDetails.taken"));
       } else {
         handleApiError(e, t("orderDetails.acceptFailed"));
@@ -135,7 +140,7 @@ export default function RiderOrderDetailScreen() {
     } finally {
       setAccepting(false);
     }
-  }, [orderId, router, accepting]);
+  }, [orderId, router, accepting, t]);
 
   if (isLoading) {
     return (
@@ -172,6 +177,7 @@ export default function RiderOrderDetailScreen() {
   const stepStates = getTimelineStepStates(order.status);
   const statusLabel = STATUS_TIMELINE.find((s) => s.status === order.status)?.label;
   const farmerName = resolveFarmerName(order.pickup);
+  const cash = cashToCollect(order);
 
   return (
     <View style={styles.screen}>
@@ -223,8 +229,8 @@ export default function RiderOrderDetailScreen() {
             </View>
           </View>
 
-          {/* Timeline */}
-          <View style={styles.timelineSection}>
+          {/* Timeline: nothing to follow until the order is accepted. */}
+          {!isPreAccept && <View style={styles.timelineSection}>
             <Text style={styles.sectionTitle}>{t("orderDetails.timeline")}</Text>
             <View style={styles.timeline}>
               {STATUS_TIMELINE.map((step, index) => {
@@ -286,7 +292,7 @@ export default function RiderOrderDetailScreen() {
                 );
               })}
             </View>
-          </View>
+          </View>}
 
           {/* Fee & Earnings */}
           <View style={styles.card}>
@@ -296,10 +302,10 @@ export default function RiderOrderDetailScreen() {
                 <Text style={styles.earningsLabel}>{t("orderDetails.deliveryFee")}</Text>
                 <Text style={styles.earningsValue}>₱{order.shippingFee.toFixed(2)}</Text>
               </View>
-              {order.codAmount != null && order.codAmount > 0 && (
+              {cash !== null && (
                 <View style={styles.earningsItem}>
                   <Text style={styles.earningsLabel}>{t("orderDetails.cod")}</Text>
-                  <Text style={styles.earningsValue}>₱{order.codAmount.toFixed(2)}</Text>
+                  <Text style={styles.earningsValue}>₱{cash.toFixed(2)}</Text>
                 </View>
               )}
             </View>
@@ -333,7 +339,7 @@ export default function RiderOrderDetailScreen() {
                 </Text>
               </View>
             </View>
-            {order.pickup.address.landmarkNote && (
+            {!!order.pickup.address.landmarkNote && (
               <View style={styles.detailRow}>
                 <MaterialIcons name={IconTheme.location} size={20} color={colors.primary} />
                 <View style={styles.detailTextWrap}>
@@ -362,13 +368,15 @@ export default function RiderOrderDetailScreen() {
                 <Text style={styles.detailValue}>{order.delivery.buyerName}</Text>
               </View>
             </View>
-            <View style={styles.detailRow}>
-              <MaterialIcons name={IconTheme.phone} size={20} color={colors.primary} />
-              <View style={styles.detailTextWrap}>
-                <Text style={styles.detailLabel}>{t("common.contact")}</Text>
-                <Text style={styles.detailValue}>{order.delivery.buyerPhone}</Text>
+            {!isPreAccept && (
+              <View style={styles.detailRow}>
+                <MaterialIcons name={IconTheme.phone} size={20} color={colors.primary} />
+                <View style={styles.detailTextWrap}>
+                  <Text style={styles.detailLabel}>{t("common.contact")}</Text>
+                  <Text style={styles.detailValue}>{order.delivery.buyerPhone}</Text>
+                </View>
               </View>
-            </View>
+            )}
             <View style={styles.detailRow}>
               <MaterialIcons name={IconTheme.mapMarkerOutline} size={20} color={colors.primary} />
               <View style={styles.detailTextWrap}>
@@ -380,7 +388,8 @@ export default function RiderOrderDetailScreen() {
                 </Text>
               </View>
             </View>
-            {order.delivery.noteToRider && (
+            {isPreAccept && <Text style={styles.detailLabel}>{t("orderDetails.afterAccept")}</Text>}
+            {!!order.delivery.noteToRider && (
               <View style={styles.detailRow}>
                 <MaterialIcons name={IconTheme.message} size={20} color={colors.primary} />
                 <View style={styles.detailTextWrap}>

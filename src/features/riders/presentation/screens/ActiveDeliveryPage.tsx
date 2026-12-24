@@ -28,6 +28,7 @@ import {
   SHEET_EXPANDED_OFFSET,
   getSheetStops,
 } from "@/features/riders/presentation/utils/sheetStops";
+import { CashToCollectCard } from "@/features/riders/presentation/components/CashToCollectCard";
 import InAppCallModal from "@/features/riders/presentation/components/InAppCallModal";
 import MapboxAttribution from "@/features/riders/presentation/components/MapboxAttribution";
 import NativeMapView from "@/features/riders/presentation/components/NativeMapView";
@@ -71,6 +72,7 @@ const PEEK_HEIGHT_GUESS = 260;
 const CREDIT_LIFT = 52;
 // One row of 70 dp map buttons and a margin; a row keeps them above the sheet on small phones.
 const MAP_CONTROLS_HEIGHT = 78;
+const TOP_BAR_HEIGHT_GUESS = 104;
 const KEEP_AWAKE_TAG = "rider-navigation";
 
 const CANCEL_REASONS: { value: CancelReason; label: TextKey }[] = [
@@ -173,7 +175,8 @@ export default function ActiveDeliveryPage() {
   // Navigation mode (RID-58): the map follows the rider, turned to where they ride.
   const [camera, setCamera] = useState<"route" | "follow" | "heading-up">("heading-up");
   const [mapHeight, setMapHeight] = useState(0);
-  const [bannerBottom, setBannerBottom] = useState(92);
+  const [topBarHeight, setTopBarHeight] = useState(TOP_BAR_HEIGHT_GUESS);
+  const [turnCardHeight, setTurnCardHeight] = useState(0);
 
   useEffect(() => {
     AsyncStorage.getItem(VOICE_MUTED_KEY)
@@ -277,6 +280,8 @@ export default function ActiveDeliveryPage() {
         try {
           const fetched = await getRiderOrderById(numericOrderId);
           if (cancelled) return;
+          // The server also opens orders nobody has accepted (RID-60); those are not a delivery yet.
+          if (fetched.status === "searching") throw new Error("Order is not assigned to this rider");
           // If the order is already delivered/cancelled, don't show it —
           // the rider already completed this delivery. Show empty state.
           if (fetched.status === "delivered" || fetched.status === "cancelled") {
@@ -383,11 +388,19 @@ export default function ActiveDeliveryPage() {
 
   // Lowest stop: the sheet top sits so only the handle + checklist/photo show.
   const insets = useSafeAreaInsets();
+  // Fully open, the sheet stops under the top bar, so Call and Message stay reachable (RID-64).
+  const expandedOffset = Math.max(SHEET_EXPANDED_OFFSET, insets.top + topBarHeight + 6);
+  const expandedOffsetRef = useRef(expandedOffset);
+  expandedOffsetRef.current = expandedOffset;
   const peekOffset = Math.max(
-    SHEET_EXPANDED_OFFSET + MIN_STOP_GAP,
+    expandedOffset + MIN_STOP_GAP,
     sheetHeight - peekHeight,
   );
   const peekOffsetRef = useRef(peekOffset);
+  // The turn banner sits under the top bar, whatever height its text needs; no banner without a map pin.
+  const turnCardTop = topBarHeight + 8;
+  const hasTurnCard = !!order && !(activePhase === 1 ? order.pickup : order.delivery).address.coordinatesMissing;
+  const bannerBottom = hasTurnCard ? turnCardTop + turnCardHeight : topBarHeight;
   // Map buttons sit under the turn banner; the credit stops below them.
   const controlsTop = bannerBottom + 8;
   const creditMinTop = insets.top + controlsTop + MAP_CONTROLS_HEIGHT;
@@ -530,13 +543,13 @@ export default function ActiveDeliveryPage() {
           const nextValue = dragStartYRef.current + gesture.dy;
           translateY.setValue(
             Math.max(
-              SHEET_EXPANDED_OFFSET,
+              expandedOffsetRef.current,
               Math.min(peekOffsetRef.current, nextValue),
             ),
           );
         },
         onPanResponderRelease: (_, gesture) => {
-          const stops = getSheetStops(peekOffsetRef.current);
+          const stops = getSheetStops(peekOffsetRef.current, expandedOffsetRef.current);
           const current = dragStartYRef.current + gesture.dy;
           const nearest = stops.reduce((a, b) =>
             Math.abs(b - current) < Math.abs(a - current) ? b : a,
@@ -874,11 +887,8 @@ export default function ActiveDeliveryPage() {
           {/* No route, ETA or directions to a placeholder point. */}
           {!mapPinMissing ? (
             <View
-              style={styles.turnByTurnOverlay}
-              onLayout={(e) => {
-                const { y, height } = e.nativeEvent.layout;
-                setBannerBottom(Math.round(y + height));
-              }}
+              style={[styles.turnByTurnOverlay, { top: turnCardTop }]}
+              onLayout={(e) => setTurnCardHeight(Math.round(e.nativeEvent.layout.height))}
             >
               <TurnByTurnCard
                 currentStep={nav.currentStep}
@@ -892,90 +902,102 @@ export default function ActiveDeliveryPage() {
             </View>
           ) : null}
 
-          <View style={styles.topBar}>
-            <Pressable
-              style={[styles.headerActionButton, { marginRight: 4 }]}
-              onPress={() => router.back()}
-              accessibilityRole="button"
-              accessibilityLabel={t("delivery.goHome")}
-            >
-              <MaterialIcons name="arrow-back" size={21} color="#087434" />
-            </Pressable>
-            <SaganaImage
-              source={{ uri: headerAvatar }}
-              style={styles.avatar}
-              contentFit="cover"
-            />
-            <View style={styles.topBarTextWrap}>
-              <Text style={styles.topBarName}>{headerName}</Text>
-              <Text style={styles.topBarNumber}>{headerNumber}</Text>
-              <Text style={styles.topBarNumber}>{t("common.orderNumber", { number: order?.orderNumber ?? "" })}</Text>
+          {/* Who and which order, then the contact buttons: one row left the name no width (RID-64). */}
+          <View
+            style={styles.topBar}
+            onLayout={(e) => setTopBarHeight(Math.round(e.nativeEvent.layout.height))}
+          >
+            <View style={styles.topBarRow}>
+              <Pressable
+                style={styles.headerActionButton}
+                onPress={() => router.back()}
+                accessibilityRole="button"
+                accessibilityLabel={t("delivery.goHome")}
+              >
+                <MaterialIcons name="arrow-back" size={21} color="#087434" />
+              </Pressable>
+              <SaganaImage
+                source={{ uri: headerAvatar }}
+                style={styles.avatar}
+                contentFit="cover"
+              />
+              <View style={styles.topBarTextWrap}>
+                <Text style={styles.topBarName} numberOfLines={1}>{headerName}</Text>
+                <Text style={styles.topBarNumber} numberOfLines={1} adjustsFontSizeToFit>
+                  {t("common.orderNumber", { number: order.orderNumber })}
+                </Text>
+              </View>
             </View>
-            <View style={styles.topBarActions}>
-              {isPhaseOne && (
+            <View style={styles.topBarRow}>
+              <Text style={[styles.topBarNumber, styles.topBarPhone]} numberOfLines={1} adjustsFontSizeToFit>
+                {headerNumber}
+              </Text>
+              <View style={styles.topBarActions}>
+                {isPhaseOne && (
+                  <Pressable
+                    style={styles.headerActionButton}
+                    onPress={() => setShowCancelModal(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("delivery.cancelA11y")}
+                  >
+                    <MaterialIcons
+                      name={IconTheme.closeCircle}
+                      size={21}
+                      color="#BA1A1A"
+                    />
+                  </Pressable>
+                )}
+                <Pressable
+                  style={[styles.headerActionButton, { backgroundColor: "#087434" }]}
+                  onPress={() => setInAppCallOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("delivery.callInAppA11y", { name: headerName })}
+                >
+                  <MaterialIcons name={IconTheme.phoneInTalk as any} size={21} color="#FFFFFF" />
+                </Pressable>
+                {inAppCallOpen && (
+                  <InAppCallModal
+                    orderId={order.orderId}
+                    callee={isPhaseOne ? "farmer" : "buyer"}
+                    name={headerName}
+                    avatar={headerAvatar}
+                    onUseDialer={() => {
+                      setInAppCallOpen(false);
+                      openDialer(headerNumber);
+                    }}
+                    onClose={() => setInAppCallOpen(false)}
+                  />
+                )}
                 <Pressable
                   style={styles.headerActionButton}
-                  onPress={() => setShowCancelModal(true)}
+                  onPress={() => openDialer(headerNumber)}
                   accessibilityRole="button"
-                  accessibilityLabel={t("delivery.cancelA11y")}
+                  accessibilityLabel={t("delivery.callA11y", { name: headerName })}
                 >
                   <MaterialIcons
-                    name={IconTheme.closeCircle}
+                    name={IconTheme.phone}
                     size={21}
-                    color="#BA1A1A"
+                    color="#087434"
                   />
                 </Pressable>
-              )}
-              <Pressable
-                style={[styles.headerActionButton, { backgroundColor: "#087434" }]}
-                onPress={() => setInAppCallOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel={t("delivery.callInAppA11y", { name: headerName })}
-              >
-                <MaterialIcons name={IconTheme.phoneInTalk as any} size={21} color="#FFFFFF" />
-              </Pressable>
-              {inAppCallOpen && (
-                <InAppCallModal
-                  orderId={order.orderId}
-                  callee={isPhaseOne ? "farmer" : "buyer"}
-                  name={headerName}
-                  avatar={headerAvatar}
-                  onUseDialer={() => {
-                    setInAppCallOpen(false);
-                    openDialer(headerNumber);
-                  }}
-                  onClose={() => setInAppCallOpen(false)}
-                />
-              )}
-              <Pressable
-                style={styles.headerActionButton}
-                onPress={() => openDialer(headerNumber)}
-                accessibilityRole="button"
-                accessibilityLabel={t("delivery.callA11y", { name: headerName })}
-              >
-                <MaterialIcons
-                  name={IconTheme.phone}
-                  size={21}
-                  color="#087434"
-                />
-              </Pressable>
-              <Pressable
-                style={styles.headerActionButton}
-                onPress={() =>
-                  router.push({
-                    pathname: "/tabs/DeliveryChatPage",
-                    params: { orderId: String(order.orderId), with: isPhaseOne ? "farmer" : "buyer" },
-                  } as never)
-                }
-                accessibilityRole="button"
-                accessibilityLabel={t("delivery.messageA11y", { name: headerName })}
-              >
-                <MaterialIcons
-                  name={IconTheme.message}
-                  size={20}
-                  color="#087434"
-                />
-              </Pressable>
+                <Pressable
+                  style={styles.headerActionButton}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/tabs/DeliveryChatPage",
+                      params: { orderId: String(order.orderId), with: isPhaseOne ? "farmer" : "buyer" },
+                    } as never)
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={t("delivery.messageA11y", { name: headerName })}
+                >
+                  <MaterialIcons
+                    name={IconTheme.message}
+                    size={20}
+                    color="#087434"
+                  />
+                </Pressable>
+              </View>
             </View>
           </View>
 
@@ -1063,6 +1085,7 @@ export default function ActiveDeliveryPage() {
                 </>
               ) : (
                 <>
+                  <CashToCollectCard order={order} />
                   {deliveryPhotoButton}
                   {markDeliveredButton}
                 </>
@@ -1180,7 +1203,8 @@ export default function ActiveDeliveryPage() {
             </View>
           ) : (
             <View style={styles.sheetBody}>
-              <View style={styles.badgeWrap}>
+              <CashToCollectCard order={order} />
+              <View style={[styles.badgeWrap, { marginTop: 10 }]}>
                 <Text style={styles.badgeText}>{t("delivery.currentDelivery")}</Text>
               </View>
               <Text style={styles.mainTargetName}>
@@ -1212,7 +1236,8 @@ export default function ActiveDeliveryPage() {
                 </Text>
               ) : null}
 
-              {deliveryPhotoButton}
+              {/* The thumbnails below replace it, so Mark as Delivered stays on a small screen. */}
+              {deliveryPhotos.length === 0 && deliveryPhotoButton}
 
               {deliveryPhotos.length > 0 && (
                 <>

@@ -1,6 +1,7 @@
 import {
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   View,
@@ -42,6 +43,7 @@ export default function RiderWalletPage() {
   const [withdrawals, setWithdrawals] = useState<RiderWithdrawal[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   // A refocus refetch keeps the last figures on screen; skeletons only before the first load.
   const showSkeleton = isLoading && wallet === null;
   const [isInfoVisible, setIsInfoVisible] = useState(false);
@@ -66,6 +68,7 @@ export default function RiderWalletPage() {
           if (__DEV__) console.warn("[RiderWallet] Failed to fetch:", e);
         } finally {
           if (mounted) setIsLoading(false);
+          setIsRefreshing(false);
         }
       })();
       return () => {
@@ -106,6 +109,17 @@ export default function RiderWalletPage() {
         <ScrollView
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => {
+                setIsRefreshing(true);
+                setReloadKey((k) => k + 1);
+              }}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
+            />
+          }
         >
           <Text style={styles.sectionHeading}>{t("wallet.thisWeek")}</Text>
           <View style={styles.earningsCard}>

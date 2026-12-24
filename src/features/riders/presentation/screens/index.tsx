@@ -169,7 +169,8 @@ function DriverOrderCardView({
       {isAvailable ? (
         <View style={styles.ctaRow}>
           <Pressable
-            style={[styles.ctaPill, styles.ctaPillActive]}
+            style={[styles.ctaPill, styles.acceptPill]}
+            hitSlop={6}
             onPress={(e) => {
               e.stopPropagation();
               onAccept(order.orderId);
@@ -181,7 +182,7 @@ function DriverOrderCardView({
             {acceptInFlight ? (
               <ActivityIndicator size="small" color={colors.white} />
             ) : (
-              <Text style={styles.ctaTextActive} numberOfLines={1} adjustsFontSizeToFit>{t("orderDetails.acceptCta")}</Text>
+              <Text style={[styles.ctaText, styles.acceptText]} numberOfLines={1} adjustsFontSizeToFit>{t("orderDetails.acceptCta")}</Text>
             )}
           </Pressable>
         </View>
@@ -252,6 +253,9 @@ export default function DriverHomepageScreen() {
   const [previewOrderId, setPreviewOrderId] = useState<number | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
+  // Where the Available Orders title is: its place in the sheet plus the sheet's in the page.
+  const sheetYRef = useRef(0);
+  const availableYRef = useRef(0);
   // Set when Active Delivery returns after a drop; the next fetch decides.
   const { delivered } = useLocalSearchParams<{ delivered?: string }>();
   const checkLastDropRef = useRef(false);
@@ -414,7 +418,10 @@ export default function DriverHomepageScreen() {
       } catch (e: any) {
         const status = e?.response?.status;
         const msg = e?.response?.data?.message;
-        if (status === 422) {
+        if (status === 404) {
+          // The server answers 404 once the order is off the list.
+          handleApiError(e, t("orderDetails.unavailable"));
+        } else if (status === 422) {
           handleApiError(
             e,
             msg ?? t("orderDetails.taken"),
@@ -520,7 +527,7 @@ export default function DriverHomepageScreen() {
               contentFit="contain"
             />
             <View style={styles.dutyRow}>
-              <Text style={styles.dutyLabel}>{t("home.onDuty")}</Text>
+              <Text style={styles.dutyLabel}>{t(isOnDuty ? "home.onDuty" : "home.offDuty")}</Text>
               <Switch
                 value={isOnDuty}
                 onValueChange={handleToggleDuty}
@@ -529,9 +536,29 @@ export default function DriverHomepageScreen() {
                 thumbColor={isOnDuty ? colors.success : colors.backgroundMuted}
                 ios_backgroundColor={colors.border}
                 style={styles.dutySwitch}
+                accessibilityLabel={t("home.dutyA11y")}
               />
             </View>
           </View>
+
+          {/* Available Orders sits below the map, off the first screen (RID-61). */}
+          {availableCards.length > 0 && !activeCard && (
+            <Pressable
+              style={styles.waitingBanner}
+              onPress={() =>
+                scrollViewRef.current?.scrollTo({ y: sheetYRef.current + availableYRef.current, animated: true })
+              }
+              accessibilityRole="button"
+            >
+              <Text style={styles.waitingText}>
+                {availableCards.length === 1
+                  ? t("home.waitingOne")
+                  : t("home.waitingMany", { count: availableCards.length })}
+              </Text>
+              <Text style={styles.waitingText}>{t("home.waitingView")}</Text>
+              <MaterialIcons name="keyboard-arrow-down" size={22} color="#FFFFFF" />
+            </Pressable>
+          )}
 
           {banner ? <PermissionBanner kind={banner} onPress={() => void handleBannerPress()} /> : null}
 
@@ -579,7 +606,7 @@ export default function DriverHomepageScreen() {
             />
           </View>
 
-          <View style={styles.sheet}>
+          <View style={styles.sheet} onLayout={(e) => (sheetYRef.current = e.nativeEvent.layout.y)}>
             <Text style={styles.sectionTitle}>{t("home.activeDelivery")}</Text>
             {ordersSpinner ? (
               <View style={styles.orderCard}>
@@ -600,7 +627,12 @@ export default function DriverHomepageScreen() {
               </View>
             )}
 
-            <Text style={styles.sectionTitleSecondary}>{t("home.availableOrders")}</Text>
+            <Text
+              style={styles.sectionTitleSecondary}
+              onLayout={(e) => (availableYRef.current = e.nativeEvent.layout.y)}
+            >
+              {t("home.availableOrders")}
+            </Text>
             {ordersSpinner ? (
               <View style={styles.orderCard}>
                 <ActivityIndicator size="small" color={colors.primary} />
