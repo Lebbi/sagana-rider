@@ -17,6 +17,7 @@ import {
     Pressable,
     Text,
     useColorScheme,
+    useWindowDimensions,
     View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -73,6 +74,7 @@ const CREDIT_LIFT = 52;
 // One row of 70 dp map buttons and a margin; a row keeps them above the sheet on small phones.
 const MAP_CONTROLS_HEIGHT = 78;
 const TOP_BAR_HEIGHT_GUESS = 104;
+const SHORT_SCREEN_HEIGHT = 700;
 const KEEP_AWAKE_TAG = "rider-navigation";
 
 const CANCEL_REASONS: { value: CancelReason; label: TextKey }[] = [
@@ -388,6 +390,8 @@ export default function ActiveDeliveryPage() {
 
   // Lowest stop: the sheet top sits so only the handle + checklist/photo show.
   const insets = useSafeAreaInsets();
+  // Stacked, the two delivery buttons would push the sheet over the map buttons here (RID-64).
+  const isShortScreen = useWindowDimensions().height < SHORT_SCREEN_HEIGHT;
   // Fully open, the sheet stops under the top bar, so Call and Message stay reachable (RID-64).
   const expandedOffset = Math.max(SHEET_EXPANDED_OFFSET, insets.top + topBarHeight + 6);
   const expandedOffsetRef = useRef(expandedOffset);
@@ -1086,8 +1090,17 @@ export default function ActiveDeliveryPage() {
               ) : (
                 <>
                   <CashToCollectCard order={order} />
-                  {deliveryPhotoButton}
-                  {markDeliveredButton}
+                  {isShortScreen ? (
+                    <View style={styles.peekButtonRow}>
+                      <View style={styles.peekButton}>{deliveryPhotoButton}</View>
+                      <View style={styles.peekButton}>{markDeliveredButton}</View>
+                    </View>
+                  ) : (
+                    <>
+                      {deliveryPhotoButton}
+                      {markDeliveredButton}
+                    </>
+                  )}
                 </>
               )}
             </View>

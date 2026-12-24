@@ -238,8 +238,17 @@ export const styles = StyleSheet.create({
     marginTop: 12,
     minHeight: 72,
   },
+  peekButtonRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  peekButton: {
+    flex: 1,
+  },
   captureButtonText: {
     flexShrink: 1,
+    textAlign: "center",
+    paddingHorizontal: 6,
     fontFamily: "StackSansHeadline_700Bold",
     fontSize: 7.8,
     color: "#087434",
