@@ -60,8 +60,9 @@ const TAB_LABELS: Record<OrderTab, TextKey> = {
 function mapStatusToTab(
   status: DeliveryStatus,
 ): "new" | "processing" | "completed" | "cancelled" {
-  if (status === "searching" || status === "accepted") return "new";
+  if (status === "searching") return "new";
   if (
+    status === "accepted" ||
     status === "to_pickup" ||
     status === "arrived_pickup" ||
     status === "picked_up" ||

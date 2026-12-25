@@ -6,6 +6,7 @@ let mockHasGoogle = true;
 const mockAnimateCamera = jest.fn();
 const mockFitToCoordinates = jest.fn();
 const mockSetCamera = jest.fn();
+let mockMapProps: { mapPadding?: unknown; onMapReady?: () => void } = {};
 
 jest.mock("expo-constants", () => ({
   __esModule: true,
@@ -18,7 +19,8 @@ jest.mock("expo-constants", () => ({
 jest.mock("react-native-maps", () => {
   const R = require("react");
   const MapView = R.forwardRef(
-    ({ children }: { children: unknown }, ref: unknown) => {
+    ({ children, ...props }: { children: unknown }, ref: unknown) => {
+      mockMapProps = props;
       R.useImperativeHandle(ref, () => ({
         fitToCoordinates: mockFitToCoordinates,
         animateToRegion: () => {},
@@ -69,6 +71,7 @@ const buyer = { latitude: 15.05, longitude: 120.7 };
 function renderMap(props: Record<string, unknown> = {}) {
   let tree!: ReactTestRenderer;
   let rerender!: (next: Record<string, unknown>) => void;
+  let mapReady!: () => void;
   jest.isolateModules(() => {
     const { act, create } = require("react-test-renderer");
     const NativeMapView = require("../NativeMapView").default;
@@ -88,8 +91,9 @@ function renderMap(props: Record<string, unknown> = {}) {
       tree = create(el(props));
     });
     rerender = (next) => act(() => tree.update(el(next)));
+    mapReady = () => act(() => mockMapProps.onMapReady?.());
   });
-  return Object.assign(tree, { rerender });
+  return Object.assign(tree, { rerender, mapReady });
 }
 
 const pinIcons = (tree: ReactTestRenderer) =>
@@ -169,6 +173,18 @@ describe("NativeMapView on a phone", () => {
 
     map.rerender({ riderLocation: rider, followRider: false, heading: null });
     expect(mockSetCamera).toHaveBeenCalledWith({ heading: 0, pitch: 0 });
+  });
+
+  it("sends the map padding only once the Google map is ready (RID-74)", () => {
+    mockMapsKey = "key";
+    const rider = { latitude: 15.04, longitude: 120.695 };
+    const following = { riderLocation: rider, followRider: true };
+    const map = renderMap({ ...following, followPadding: { top: 100, bottom: 200 } });
+    map.rerender({ ...following, followPadding: { top: 240, bottom: 200 } });
+    expect(mockMapProps.mapPadding).toBeUndefined();
+
+    map.mapReady();
+    expect(mockMapProps.mapPadding).toEqual({ top: 240, bottom: 200, left: 0, right: 0 });
   });
 
   it("uses the Leaflet map with the farm stop on a phone without Google services", () => {

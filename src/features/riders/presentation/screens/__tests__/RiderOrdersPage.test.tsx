@@ -81,4 +81,14 @@ describe("rider orders list", () => {
     expect(texts(tree)).not.toContain("No deliveries yet");
     act(() => tree.unmount());
   });
+
+  it("counts an accepted order as processing, not new (RID-75)", async () => {
+    const { tree } = await render([order("accepted")]);
+    expect(texts(tree)).toContain("PROCESSING");
+    await pressTab(tree, "Processing");
+    expect(texts(tree)).toContain("Order SG-7");
+    await pressTab(tree, "New");
+    expect(texts(tree)).not.toContain("Order SG-7");
+    act(() => tree.unmount());
+  });
 });

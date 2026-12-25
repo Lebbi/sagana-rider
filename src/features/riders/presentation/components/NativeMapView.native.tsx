@@ -415,8 +415,9 @@ function NativeMap({
         provider={PROVIDER_DEFAULT}
         initialRegion={region}
         showsUserLocation={!!riderLocation && !riderArrow}
+        // On Android, padding that changes before the Google map is ready crashes the whole app (RID-74).
         mapPadding={
-          followRider && followPadding
+          !isLoading && followRider && followPadding
             ? { top: followPadding.top, bottom: followPadding.bottom, left: 0, right: 0 }
             : undefined
         }
