@@ -120,7 +120,9 @@ export const tl: Translation = {
   "orderDetails.acceptCta": "TANGGAPIN ANG DELIVERY",
 
   "preview.pinNotSet": "{address}. Walang pin sa mapa, kumpirmahin sa tawag.",
-  "preview.routeUnavailable": "Walang available na ruta. Ipinapakita ng pin ang bukid.",
+  "preview.routeUnavailable": "Walang available na ruta.",
+  "preview.farmArea": "Tinatayang lugar lang ng bukid ang nasa bilog. Makikita mo ang eksaktong lugar pagka-accept mo.",
+  "preview.aboutDistance": "Mga {distance} km, {minutes} min",
   "preview.noPin": "Walang pin sa mapa ang order na ito.",
   "preview.close": "Isara ang preview ng order",
   "preview.products": "Mga Produkto ({count})",
@@ -282,6 +284,8 @@ export const tl: Translation = {
 
   "home.pinNotSet": "{address} (walang pin sa mapa)",
   "home.metersAway": "{distance} m ang layo",
+  "home.aboutKmAway": "Mga {distance} km ang layo",
+  "home.farmAreas": "Ang mga bilog ay tinatayang lugar ng mga bukid na may naghihintay na order.",
   "home.kmAway": "{distance} km ang layo",
   "home.acceptOrderA11y": "Tanggapin ang delivery ng order {number}",
   "home.orderActive": "ACTIVE ANG ORDER",

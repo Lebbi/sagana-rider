@@ -22,6 +22,7 @@ import {
     getMapColors,
     getTileStyle,
 } from "@/lib/mapTiles";
+import { FARM_AREA_RADIUS_M } from "@/features/riders/presentation/utils/orderPreview";
 import type { GeoPoint, RouteResponse } from "@/types/maps";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
@@ -42,8 +43,8 @@ export interface RiderNavigationWebViewProps {
   riderHeading: number | null;
   /** Current destination (farmer for pickup, buyer for delivery). */
   destination: GeoPoint;
-  /** "pickup" shows farmer icon, "delivery" shows home icon. */
-  destinationType: "pickup" | "delivery";
+  /** "pickup" shows farmer icon, "delivery" shows home icon, "area" a circle around a rounded farm pin (RID-72). */
+  destinationType: "pickup" | "delivery" | "area";
   /** Match app theme — switches CARTO dark/light tiles. */
   isDarkMode: boolean;
   /** Called when the map is ready to receive commands. */
@@ -262,10 +263,12 @@ export default function RiderNavigationWebView({
             <MaterialIcons name="map" size={48} color="#8ecb95" />
             <Text style={styles.fallbackTitle}>{t("map.previewUnavailable")}</Text>
             <Text style={styles.fallbackSubtext}>
-              {t("map.destination", {
-                lat: destination.latitude.toFixed(4),
-                lng: destination.longitude.toFixed(4),
-              })}
+              {destinationType === "area"
+                ? t("preview.farmArea")
+                : t("map.destination", {
+                    lat: destination.latitude.toFixed(4),
+                    lng: destination.longitude.toFixed(4),
+                  })}
             </Text>
           </View>
           <View style={styles.fallbackBadge}>
@@ -306,7 +309,7 @@ function generateMapHTML({
   };
   colors: typeof SAGANA_MAP_COLORS.light | typeof SAGANA_MAP_COLORS.dark;
   destination: GeoPoint;
-  destinationType: "pickup" | "delivery";
+  destinationType: "pickup" | "delivery" | "area";
   isDarkMode: boolean;
 }): string {
   const destIconHTML =
@@ -446,9 +449,15 @@ function generateMapHTML({
         iconAnchor: [20, 20]
       });
 
-      let destMarker = L.marker([${destination.latitude}, ${destination.longitude}], {
-        icon: destIcon
-      }).addTo(map);
+      function drawArea(lat, lng) {
+        return L.circle([lat, lng], { radius: ${FARM_AREA_RADIUS_M}, color: '${colors.pickupMarker}', weight: 2, fillOpacity: 0.2 }).addTo(map);
+      }
+
+      let destMarker = ${
+        destinationType === "area"
+          ? `drawArea(${destination.latitude}, ${destination.longitude})`
+          : `L.marker([${destination.latitude}, ${destination.longitude}], { icon: destIcon }).addTo(map)`
+      };
 
       // Rider marker (starts at destination until first GPS fix)
       const riderIcon = L.divIcon({
@@ -534,6 +543,7 @@ function generateMapHTML({
         // Fit map to show entire route
         if (latlngs.length > 1) {
           const bounds = L.latLngBounds(latlngs);
+          if (destMarker.getBounds) { bounds.extend(destMarker.getBounds()); }
           map.fitBounds(bounds, { padding: [60, 60], maxZoom: 17, animate: true, duration: 0.5 });
         }
       };
@@ -581,6 +591,7 @@ function generateMapHTML({
       // Update destination (phase switch: pickup → delivery)
       window.updateDestination = function(lat, lng, type) {
         if (destMarker) { map.removeLayer(destMarker); }
+        if (type === 'area') { destMarker = drawArea(lat, lng); return; }
 
         let iconHTML;
         if (type === 'pickup') {

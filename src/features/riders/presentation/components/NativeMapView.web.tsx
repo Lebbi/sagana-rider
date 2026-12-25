@@ -18,7 +18,7 @@ interface NativeMapViewProps {
   riderLocation: GeoPoint | null;
   riderHeading: number | null;
   destination: GeoPoint | null;
-  destinationType: "pickup" | "delivery";
+  destinationType: "pickup" | "delivery" | "area";
   center?: GeoPoint;
   isDarkMode: boolean;
   onMapReady?: () => void;

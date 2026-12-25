@@ -118,7 +118,9 @@ export const en = {
   "orderDetails.acceptCta": "ACCEPT DELIVERY",
 
   "preview.pinNotSet": "{address}. Map pin not set, confirm by phone.",
-  "preview.routeUnavailable": "Route unavailable. The pin shows the farm.",
+  "preview.routeUnavailable": "Route unavailable.",
+  "preview.farmArea": "The circle shows the farm’s approximate area. You see the exact place after you accept.",
+  "preview.aboutDistance": "About {distance} km, {minutes} min",
   "preview.noPin": "Map pin not set for this order.",
   "preview.close": "Close order preview",
   "preview.products": "Products ({count})",
@@ -280,6 +282,8 @@ export const en = {
 
   "home.pinNotSet": "{address} (map pin not set)",
   "home.metersAway": "{distance} m away",
+  "home.aboutKmAway": "About {distance} km away",
+  "home.farmAreas": "Circles show the approximate area of farms with waiting orders.",
   "home.kmAway": "{distance} km away",
   "home.acceptOrderA11y": "Accept delivery for order {number}",
   "home.orderActive": "ORDER IS ACTIVE",

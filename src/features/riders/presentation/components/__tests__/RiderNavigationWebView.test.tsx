@@ -54,6 +54,18 @@ describe("RiderNavigationWebView", () => {
     act(() => tree.unmount());
   });
 
+  it("draws a waiting order's farm as a circle, not a marker (RID-72)", () => {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(
+        <RiderNavigationWebView route={null} riderLocation={null} riderHeading={null} destination={farm} destinationType="area" isDarkMode={false} />,
+      );
+    });
+    const html: string = tree.root.findByType("WebView" as never).props.source.html;
+    expect(html).toContain("let destMarker = drawArea(15.03, 120.69)");
+    act(() => tree.unmount());
+  });
+
   it("puts the map key on the CARTO tile URL in the page", () => {
     let tree!: ReactTestRenderer;
     act(() => {

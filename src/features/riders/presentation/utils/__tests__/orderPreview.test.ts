@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import type { RiderOrder } from "@/types/maps";
-import { getPreviewRoute } from "../orderPreview";
+import { getPreviewRoute, roughKm } from "../orderPreview";
 
 const addr = (latitude: number, longitude: number, coordinatesMissing?: boolean) =>
   ({ latitude, longitude, coordinatesMissing } as never);
@@ -9,6 +9,12 @@ const order = (pickup: unknown, delivery: unknown) =>
   ({ pickup: { address: pickup }, delivery: { address: delivery } }) as RiderOrder;
 
 const rider = { latitude: 15.03, longitude: 120.68 };
+
+describe("roughKm", () => {
+  it("gives whole kilometres, never less than 1 (RID-72)", () => {
+    expect([40, 1499, 1500, 14320].map(roughKm)).toEqual([1, 1, 2, 14]);
+  });
+});
 
 describe("getPreviewRoute", () => {
   it("routes the rider to the farm and never to the buyer (RID-67)", () => {

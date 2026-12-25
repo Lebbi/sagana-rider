@@ -2,7 +2,7 @@ import { MaterialIcons } from "@/constants/IconTheme";
 import { fontFamily } from "@/constants/FontTheme";
 import MapboxAttribution from "@/features/riders/presentation/components/MapboxAttribution";
 import NativeMapView from "@/features/riders/presentation/components/NativeMapView";
-import { getPreviewRoute } from "@/features/riders/presentation/utils/orderPreview";
+import { getPreviewRoute, roughKm } from "@/features/riders/presentation/utils/orderPreview";
 import { t, useT } from "@/lib/i18n";
 import { getDirections } from "@/lib/routingApi";
 import type { GeoPoint, OrderItem, PreciseAddress, RiderOrder, RouteResponse } from "@/types/maps";
@@ -40,10 +40,6 @@ function areaLine(a: PreciseAddress): string {
 function itemLine(i: OrderItem): string {
   const name = i.variationName ? `${i.productName} (${i.variationName})` : i.productName;
   return `${name}  ${i.weightKg ?? i.quantity} ${i.unit}`;
-}
-
-function km(meters: number): string {
-  return `${(meters / 1000).toFixed(1)} km`;
 }
 
 function StopRow({
@@ -140,7 +136,7 @@ export default function OrderPreviewSheet({
             riderLocation={riderLocation}
             riderHeading={null}
             destination={pickup}
-            destinationType="pickup"
+            destinationType="area"
             isDarkMode={isDarkMode}
           />
           <MapboxAttribution style={styles.mapCredit} />
@@ -175,7 +171,14 @@ export default function OrderPreviewSheet({
             color={PICKUP}
             title={order.pickup.farmerName}
             address={addressLine(order.pickup.address)}
-            distance={route ? `${km(route.totalDistance)}, ${Math.max(1, Math.round(route.totalDuration / 60))} min` : undefined}
+            distance={
+              route
+                ? t("preview.aboutDistance", {
+                    distance: roughKm(route.totalDistance),
+                    minutes: Math.max(1, Math.round(route.totalDuration / 60)),
+                  })
+                : undefined
+            }
           />
           <StopRow
             color={DELIVERY}
@@ -183,6 +186,7 @@ export default function OrderPreviewSheet({
             address={areaLine(order.delivery.address)}
             last
           />
+          {pickup && <Text style={styles.afterAccept}>{t("preview.farmArea")}</Text>}
           <Text style={styles.afterAccept}>{t("orderDetails.afterAccept")}</Text>
 
           <Text style={styles.itemsLabel}>{t("preview.products", { count: order.pickup.items.length })}</Text>

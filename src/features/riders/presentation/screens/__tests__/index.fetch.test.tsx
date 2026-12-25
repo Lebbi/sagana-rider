@@ -317,7 +317,8 @@ describe("buyer details on the order card (RID-67)", () => {
     expect(text).toContain("Test Buyer");
     expect(text).toContain("San Agustin, San Fernando, Pampanga");
     expect(text).toContain("You see the farm’s address and phone after you accept, and the buyer’s after pickup.");
-    expect(text).toContain("14.0 km away");
+    expect(text).toContain("About 14 km away");
+    expect(text).toContain("Circles show the approximate area of farms with waiting orders.");
   }, 20000);
 
   it("shows the name and area, and the farm on the map, until the pickup (RID-71)", async () => {
@@ -325,6 +326,7 @@ describe("buyer details on the order card (RID-67)", () => {
     for (const value of ["BUYER-PHONE", "123 Mabini", "Blue gate", "map pin not set"]) expect(text).not.toContain(value);
     expect(text).toContain("San Agustin, San Fernando, Pampanga");
     expect(text).toContain("You see the buyer’s address and phone after pickup.");
+    expect(text).not.toContain("approximate");
     expect(mockMap.mock.lastCall?.[0]).toMatchObject({ destination: { latitude: 14, longitude: 121 }, destinationType: "pickup" });
   }, 20000);
 

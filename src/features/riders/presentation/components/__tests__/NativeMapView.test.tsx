@@ -33,6 +33,7 @@ jest.mock("react-native-maps", () => {
   return {
     __esModule: true,
     default: MapView,
+    Circle: "Circle",
     Marker: "Marker",
     Polyline: "Polyline",
     PROVIDER_DEFAULT: null,
@@ -102,6 +103,11 @@ const pinIcons = (tree: ReactTestRenderer) =>
     .map((n) => n.props.name)
     .sort();
 
+const circles = (tree: ReactTestRenderer) =>
+  tree.root.findAll((n) => (n.type as unknown) === "Circle").map((n) => n.props.center);
+const tileAreas = (tree: ReactTestRenderer) =>
+  tree.root.findAll((n) => typeof n.type === "string" && n.props.testID === "farm-area").length;
+
 describe("NativeMapView on a phone", () => {
   afterEach(() => {
     mockHasGoogle = true;
@@ -130,7 +136,21 @@ describe("NativeMapView on a phone", () => {
       extraStops: undefined,
       areaPins: [nearOrder, farOrder],
     });
-    expect(pinIcons(tree)).toEqual(["home", "warehouse"]);
+    expect(circles(tree)).toEqual([nearOrder]);
+    expect(pinIcons(tree)).toEqual(["home"]);
+  });
+
+  it("draws a waiting order's farm as an area, never as a pin (RID-72)", () => {
+    const area = { destination: farmer, destinationType: "area", extraStops: undefined };
+    mockMapsKey = "key";
+    const google = renderMap(area);
+    expect(circles(google)).toEqual([farmer]);
+    expect(pinIcons(google)).toEqual([]);
+
+    mockMapsKey = "";
+    const tiles = renderMap(area);
+    expect(tileAreas(tiles)).toBe(1);
+    expect(pinIcons(tiles)).toEqual([]);
   });
 
   it("shows available-order pins only inside the visible area on the keyless tile map", () => {
@@ -139,7 +159,8 @@ describe("NativeMapView on a phone", () => {
       extraStops: undefined,
       areaPins: [nearOrder, farOrder],
     });
-    expect(pinIcons(tree)).toEqual(["home", "warehouse"]);
+    expect(tileAreas(tree)).toBe(1);
+    expect(pinIcons(tree)).toEqual(["home"]);
   });
 
   it("follows the rider when asked, and fits the route otherwise", () => {
@@ -207,6 +228,7 @@ describe("NativeMapView on a phone", () => {
     const tree = renderMap({ extraStops: undefined, areaPins: [nearOrder, farOrder] });
     expect(tree.root.findAll((n) => (n.type as unknown) === "RiderNavigationWebView")).toHaveLength(0);
     expect(tree.root.findAll((n) => (n.type as unknown) === "Marker")).toHaveLength(0);
-    expect(pinIcons(tree)).toEqual(["home", "warehouse"]);
+    expect(tileAreas(tree)).toBe(1);
+    expect(pinIcons(tree)).toEqual(["home"]);
   });
 });

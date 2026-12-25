@@ -103,6 +103,18 @@ export const stylesFactory = (colors: ReturnType<typeof useColors>) =>
       position: "relative",
       backgroundColor: colors.backgroundMuted,
     },
+    mapCaption: {
+      position: "absolute",
+      top: 8,
+      left: 8,
+      right: 8,
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+      borderRadius: 8,
+      backgroundColor: "rgba(255,255,255,0.92)",
+      color: "#141414",
+      fontSize: 12,
+    },
     mapImage: {
       width: "100%",
       height: "100%",

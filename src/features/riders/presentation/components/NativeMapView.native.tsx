@@ -27,11 +27,12 @@ import RiderNavigationWebView from "@/features/riders/presentation/components/Ri
 import SimpleMapFallback from "@/features/riders/presentation/components/SimpleMapFallback";
 import { hasGoogleServices } from "@/lib/googleServices";
 import { DEFAULT_MAP_CENTER } from "@/lib/mapTiles";
+import { FARM_AREA_RADIUS_M } from "@/features/riders/presentation/utils/orderPreview";
 import type { GeoPoint, RouteResponse } from "@/types/maps";
 import { buildHasGoogleMapsKey } from "@/lib/maps/googleMapsKey";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import MapView, { Marker, Polyline, PROVIDER_DEFAULT, type Region } from "react-native-maps";
+import MapView, { Circle, Marker, Polyline, PROVIDER_DEFAULT, type Region } from "react-native-maps";
 
 // plugins/withGoogleMapsKey.js puts the key in AndroidManifest.xml and in
 // extra.googleMapsApiKey. Read from the installed build's own config, so an
@@ -43,13 +44,14 @@ interface NativeMapViewProps {
   riderLocation: GeoPoint | null;
   riderHeading: number | null;
   destination: GeoPoint | null;
-  destinationType: "pickup" | "delivery";
+  /** "area": a waiting order's rounded farm pin, drawn as a circle (RID-72). */
+  destinationType: "pickup" | "delivery" | "area";
   center?: GeoPoint;
   isDarkMode: boolean;
   onMapReady?: () => void;
   /** Pins besides the destination, such as the farmer while heading to the buyer. */
   extraStops?: MapStop[];
-  /** Pins drawn only while inside the visible map area; they never move the camera. */
+  /** Waiting orders' rounded farm pins, drawn as circles while inside the visible map area; they never move the camera. */
   areaPins?: GeoPoint[];
   /** Keep the camera on the rider instead of fitting the whole route. */
   followRider?: boolean;
@@ -69,6 +71,23 @@ function isInRegion(region: Region, point: GeoPoint): boolean {
   return (
     Math.abs(point.latitude - region.latitude) <= region.latitudeDelta / 2 &&
     Math.abs(point.longitude - region.longitude) <= region.longitudeDelta / 2
+  );
+}
+
+/** Stands in for the circle on the tile grid, at about its scale there. */
+function AreaDisc() {
+  return <View testID="farm-area" style={styles.areaDisc} />;
+}
+
+function AreaCircle({ center }: { center: GeoPoint }) {
+  return (
+    <Circle
+      center={{ latitude: center.latitude, longitude: center.longitude }}
+      radius={FARM_AREA_RADIUS_M}
+      strokeColor="#396B5C"
+      strokeWidth={2}
+      fillColor="rgba(57,107,92,0.2)"
+    />
   );
 }
 
@@ -208,7 +227,7 @@ function ExpoGoMap({
   areaPins,
 }: {
   destination: GeoPoint | null;
-  destinationType: "pickup" | "delivery";
+  destinationType: "pickup" | "delivery" | "area";
   isDarkMode: boolean;
   center: GeoPoint;
   riderLocation: GeoPoint | null;
@@ -241,7 +260,7 @@ function ExpoGoMap({
       {/* Destination marker — only when a destination is provided (active order) */}
       {destination && (
         <View style={styles.markerOverlay} pointerEvents="none">
-          <StopPin type={destinationType} />
+          {destinationType === "area" ? <AreaDisc /> : <StopPin type={destinationType} />}
         </View>
       )}
 
@@ -273,7 +292,7 @@ function ExpoGoMap({
             ]}
             pointerEvents="none"
           >
-            <StopPin type="pickup" />
+            <AreaDisc />
           </View>
         );
       })}
@@ -374,6 +393,14 @@ function NativeMap({
 
     const points: GeoPoint[] = [];
     if (destination) points.push(destination);
+    if (destination && destinationType === "area") {
+      // Keep the whole circle in view, also when the rider is near its middle.
+      const pad = FARM_AREA_RADIUS_M / 111_000;
+      points.push(
+        { latitude: destination.latitude - pad, longitude: destination.longitude - pad },
+        { latitude: destination.latitude + pad, longitude: destination.longitude + pad },
+      );
+    }
     extraStops?.forEach((s) => points.push(s.point));
     if (riderLocation) points.push(riderLocation);
     if (route?.polyline?.length) points.push(...route.polyline);
@@ -400,7 +427,7 @@ function NativeMap({
       },
       500,
     );
-  }, [route, riderLocation, destination, extraStops, mapCenter, followRider, heading, headingUp]);
+  }, [route, riderLocation, destination, destinationType, extraStops, mapCenter, followRider, heading, headingUp]);
 
   const handleMapReady = useCallback(() => {
     setIsLoading(false);
@@ -438,7 +465,8 @@ function NativeMap({
         pitchEnabled={headingUp}
       >
         {/* Destination marker */}
-        {destination && (
+        {destination && destinationType === "area" && <AreaCircle center={destination} />}
+        {destination && destinationType !== "area" && (
           <Marker
             coordinate={{
               latitude: destination.latitude,
@@ -464,13 +492,7 @@ function NativeMap({
         ))}
 
         {shownPins?.map((point, index) => (
-          <Marker
-            key={`pin-${index}`}
-            coordinate={{ latitude: point.latitude, longitude: point.longitude }}
-            tracksViewChanges={false}
-          >
-            <StopPin type="pickup" />
-          </Marker>
+          <AreaCircle key={`pin-${index}`} center={point} />
         ))}
 
         {riderLocation && riderArrow ? (
@@ -637,6 +659,14 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 5,
     elevation: 6,
+  },
+  areaDisc: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: "#396B5C",
+    backgroundColor: "rgba(57,107,92,0.2)",
   },
   pickupMarker: {
     backgroundColor: "#396B5C",

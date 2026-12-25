@@ -43,7 +43,7 @@ import type { GeoPoint, RiderOrder } from "@/types/maps";
 import { useRiderLocation, calculateDistance } from "@/features/riders/presentation/hooks/useRiderLocation";
 import OrderPreviewSheet from "@/features/riders/presentation/components/OrderPreviewSheet";
 import { isBeforePickup } from "@/lib/deliveryStage";
-import { usablePoint } from "@/features/riders/presentation/utils/orderPreview";
+import { roughKm, usablePoint } from "@/features/riders/presentation/utils/orderPreview";
 import { getOrderCardRoute } from "@/features/riders/presentation/utils/orderNavigation";
 
 const BRAND_LOGO = require("@/assets/branding/sagana-wordform-logo.png");
@@ -150,7 +150,9 @@ function DriverOrderCardView({
             <Text style={styles.routeSubText}>{order.pickupDistanceLabel}</Text>
             {order.pickupDistance !== null && order.pickupDistance !== undefined && (
               <Text style={styles.distanceText}>
-                {order.pickupDistance < 1000
+                {isAvailable
+                  ? t("home.aboutKmAway", { distance: roughKm(order.pickupDistance) })
+                  : order.pickupDistance < 1000
                   ? t("home.metersAway", { distance: Math.round(order.pickupDistance) })
                   : t("home.kmAway", { distance: (order.pickupDistance / 1000).toFixed(1) })}
               </Text>
@@ -613,6 +615,7 @@ export default function DriverHomepageScreen() {
               areaPins={availablePins}
               isDarkMode={false}
             />
+            {availablePins.length > 0 && <Text style={styles.mapCaption}>{t("home.farmAreas")}</Text>}
           </View>
 
           <View style={styles.sheet} onLayout={(e) => (sheetYRef.current = e.nativeEvent.layout.y)}>
