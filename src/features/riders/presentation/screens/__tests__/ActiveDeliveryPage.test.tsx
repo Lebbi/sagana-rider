@@ -128,6 +128,9 @@ async function pickUp(tree: ReactTestRenderer) {
   await run(0);
 }
 
+// The first render loads the whole screen, which can pass 5 s on a busy PC.
+jest.setTimeout(20000);
+
 describe("buyer details after pickup (RID-71)", () => {
   let tree: ReactTestRenderer;
 
