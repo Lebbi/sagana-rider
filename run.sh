@@ -6,5 +6,5 @@ adb emu geo fix 120.6 15.08
 adb logcat -G 8M
 adb shell settings put global hide_error_dialogs 1
 adb shell wm size; adb shell wm density
-python3 $1 20
+python3 $1 $2
 mkdir -p out; cp mock.log out/

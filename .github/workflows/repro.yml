@@ -12,12 +12,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [e477606703651c5fdc3286b4bb994b11402deef3, f5c09fffcce9c242651e83dab2cdf4b00cd617c2]
-        script: [drive.py, drive3.py]
+        include:
+          - { js: e477606703651c5fdc3286b4bb994b11402deef3, apk: e477606703651c5fdc3286b4bb994b11402deef3, script: drive4.py, arg: "1:short", id: old-1 }
+          - { js: e477606703651c5fdc3286b4bb994b11402deef3, apk: e477606703651c5fdc3286b4bb994b11402deef3, script: drive4.py, arg: "2:short", id: old-2 }
+          - { js: e477606703651c5fdc3286b4bb994b11402deef3, apk: e477606703651c5fdc3286b4bb994b11402deef3, script: drive4.py, arg: "4:short", id: old-4 }
+          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, script: drive4.py, arg: "1:short", id: new-1 }
+          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, script: drive4.py, arg: "2:short", id: new-2 }
+          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, script: drive4.py, arg: "4:short", id: new-4 }
+          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, script: drive5.py, arg: "x", id: new-look }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: "apk-${{ matrix.ref }}", run-id: 52247696834, github-token: "${{ github.token }}" }
+        with: { name: "apk-${{ matrix.apk }}", run-id: 52247696834, github-token: "${{ github.token }}" }
       - name: The app must not know the live server or update address
         run: |
           sha256sum app.apk; mkdir x && cd x && unzip -q ../app.apk
@@ -26,14 +32,13 @@ jobs:
           grep -A2 'EXPO_UPDATE_URL' ../m.txt; ! grep -q 'u.expo.dev' ../m.txt; grep -q '10.0.2.2:4599/updates' ../m.txt
           cd .. && rm -rf x
       - name: Test copy that logs the camera (JS swapped, nothing else)
-        if: matrix.script == 'drive3.py'
         env:
           EXPO_PUBLIC_API_URL: http://10.0.2.2:4599/api
           GOOGLE_MAPS_API_KEY: not-a-real-key
           CI: "1"
         run: |
           set -e
-          git clone -q https://github.com/Lebbi/sagana-rider.git src && cd src && git checkout -q ${{ matrix.ref }}
+          git clone -q https://github.com/Lebbi/sagana-rider.git src && cd src && git checkout -q ${{ matrix.js }}
           python3 ../patch.py .
           npm ci --silent
           npx expo export:embed --platform android --dev false --minify true --entry-file node_modules/expo-router/entry.js --bundle-output b.js
@@ -59,7 +64,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash run.sh ${{ matrix.script }}
+          script: bash run.sh ${{ matrix.script }} ${{ matrix.arg }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "out-${{ matrix.script }}-${{ matrix.ref }}", path: out/, retention-days: 3 }
+        with: { name: "out-${{ matrix.id }}", path: out/, retention-days: 3 }

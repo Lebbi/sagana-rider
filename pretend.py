@@ -7,7 +7,7 @@ def ui():
     if s=='login': return [node('Log in',100,100),node('',100,300,'android.widget.EditText'),node('',100,500,'android.widget.EditText')]
     if s=='home': return tabs+([node('1 order is waiting for a rider, View',100,450)] if S['stage']=='searching' and S['y']==1900 else [])+([node('Order SGN-261225-TEST5',100,S['y'])] if S['stage']=='searching' and S['y']<1700 else [])
     if s=='orders': return tabs
-    if s=='preview': return [node('Close order preview',50,150)]
+    if s=='preview': return [node('Close order preview',50,150),node('Products (4)',50,1200),node('Accept this delivery',50,1500)]
     return [node('Turn the map north up' if S['cam']=='up' else 'Recenter map',900,900)]
 def hit(x,y):
     import re
@@ -32,7 +32,7 @@ def adb(*a):
     if c[:2]==('input','tap'):
         h=hit(int(c[2]),int(c[3])) or ''
         if 'SGN' in h:
-            if S['bug']: S.update(pid=0,scr='off',log="FATAL EXCEPTION: main\nMap size can't be 0\n")
+            if S['bug']: open('mock.log','a').write('RID76CAM 1 SIZE {"height":25}\n'); S.update(pid=0,scr='off',log="FATAL EXCEPTION: main\nMap size can't be 0\n")
             else:
                 S['scr']='preview'; open('mock.log','a').write('RID76CAM 1 SIZE {"height":50}\nRID76CAM 2 READY {"height":50}\nRID76CAM 3 CAMERA {"zoom":12}\n')
         elif 'waiting' in h: S['y']=900
@@ -47,5 +47,5 @@ def run(cmd,**k): return types.SimpleNamespace(stdout=str(adb(*cmd[1:])).encode(
 def sleep(t): S['clock']+=t
 def now(): S['clock']+=0.5; return S['clock']
 subprocess.run=run; time.sleep=sleep; time.time=now
-urllib.request.urlopen=lambda u:(S.update(stage=u.rsplit('/',1)[1]),io.BytesIO(b''))[1]
-f=sys.argv[1]; sys.argv=[f,'20']; exec(compile(open(f,encoding='utf8').read(),f,'exec'),{'__name__':'__main__'})
+urllib.request.urlopen=lambda u:(S.update(stage=u.rsplit('/',1)[1]) if '/mock/' in u else None,io.BytesIO(b''))[1]
+f=sys.argv[1]; sys.argv=[f]+(sys.argv[2:] or ['20']); exec(compile(open(f,encoding='utf8').read(),f,'exec'),{'__name__':'__main__'})

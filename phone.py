@@ -41,6 +41,7 @@ def pid(): return sh('pidof',PKG).strip()
 def crash(tag):
     log=adb('logcat','-d'); open(f'{OUT}/{tag}.log','w',encoding='utf8').write(log)
     L=log.splitlines(); hit=next((j for j,l in enumerate(L) if 'FATAL EXCEPTION' in l),None)
+    for l in [x for x in L if 'RID76CAM' in x and 'CAMERA' not in x]: print('   log',l[-120:],flush=True)
     for l in (L[hit:hit+24] if hit is not None else ['no FATAL EXCEPTION in the log']): print('   ',l[:220],flush=True)
 def restart(): sh('am','force-stop',PKG); launch(); time.sleep(7); return wait('Active tab',60) is not None
 def card():
