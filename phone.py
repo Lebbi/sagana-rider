@@ -36,3 +36,31 @@ def login():
         sh('input','keyevent','111'); b=[n for n in dump() if lab(n)=='Log in' and n.get('class','').endswith('Button')]; b and tap(b[-1])
 launch(); time.sleep(12); login(); print('logged in:',wait('Active tab',90) is not None,flush=True); shot('home')
 
+ORDER='SGN-261225-TEST5'
+def pid(): return sh('pidof',PKG).strip()
+def crash(tag):
+    log=adb('logcat','-d'); open(f'{OUT}/{tag}.log','w',encoding='utf8').write(log)
+    L=log.splitlines(); hit=next((j for j,l in enumerate(L) if 'FATAL EXCEPTION' in l),None)
+    for l in (L[hit:hit+16] if hit is not None else ['no FATAL EXCEPTION in the log']): print('   ',l[:220],flush=True)
+def restart(): sh('am','force-stop',PKG); launch(); time.sleep(7); return wait('Active tab',60) is not None
+def card():
+    for _ in range(9):
+        ns=dump(); n=find(ns,ORDER)
+        if n is not None:
+            a,b,c,e=map(int,re.findall(r'\d+',n.get('bounds')))
+            if 250<(b+e)//2<1500: return n
+        # A swipe that starts on the map moves the map, not the page, so use the app's own View button.
+        v=find(ns,'waiting for a rider')
+        if v is not None: tap(v)
+        time.sleep(2)
+def openPreview(tag):
+    """'OPEN' or 'DIED'; None when the card was not reached."""
+    n=card()
+    if n is None: shot(f'{tag}-nocard'); return None
+    adb('logcat','-c'); p=pid(); tap(n)
+    for k in range(5):
+        time.sleep(1.4)
+        if pid()!=p: crash(tag); return 'DIED'
+    ok=find(dump(),'Close order preview') is not None
+    if pid()!=p: crash(tag); return 'DIED'
+    return 'OPEN' if ok else None

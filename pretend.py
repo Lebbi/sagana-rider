@@ -5,7 +5,7 @@ def ui():
     s=S['scr']; tabs=[node('Home tab',0,1700),node('Active tab',200,1700),node('Orders tab',400,1700)]
     if s=='off' or s=='bg': return []
     if s=='login': return [node('Log in',100,100),node('',100,300,'android.widget.EditText'),node('',100,500,'android.widget.EditText')]
-    if s=='home': return tabs+([node('Order SGN-261225-TEST5',100,S['y'])] if S['stage']=='searching' and S['y']<1700 else [])
+    if s=='home': return tabs+([node('1 order is waiting for a rider, View',100,450)] if S['stage']=='searching' and S['y']==1900 else [])+([node('Order SGN-261225-TEST5',100,S['y'])] if S['stage']=='searching' and S['y']<1700 else [])
     if s=='orders': return tabs
     if s=='preview': return [node('Close order preview',50,150)]
     return [node('Turn the map north up' if S['cam']=='up' else 'Recenter map',900,900)]
@@ -27,13 +27,14 @@ def adb(*a):
     if c[:3]==('input','keyevent','3'): S.update(prev=S['scr'],scr='bg')
     if c[:3]==('input','keyevent','66') and S['scr']=='login': S['k']=S.get('k',0)+1; S['k']>1 and S.update(scr='home',user=True)
     if c[:2]==('input','swipe'):
-        if S['scr']=='home': S['y']-=500
+        if S['scr']=='home' and not 800<int(c[3])<1610: S['y']-=500
         if S['scr']=='delivery': S['cam']='route'
     if c[:2]==('input','tap'):
         h=hit(int(c[2]),int(c[3])) or ''
         if 'SGN' in h:
             if S['bug']: S.update(pid=0,scr='off',log="FATAL EXCEPTION: main\nMap size can't be 0\n")
             else: S['scr']='preview'
+        elif 'waiting' in h: S['y']=900
         elif 'Close' in h: S['scr']='home'
         elif 'Home tab' in h: S.update(scr='home',y=1900)
         elif 'Orders tab' in h: S['scr']='orders'
