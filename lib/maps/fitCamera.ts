@@ -12,9 +12,11 @@ const mercatorY = (latitude: number) => {
 };
 
 /**
- * Centre and Google zoom that show every point, with `padding` free on each side (dp).
+ * Centre and Google zoom that show every point, with `padding` free on each side (dp,
+ * at most a quarter of that side, so a short map still zooms in).
  * Replaces react-native-maps' fitToCoordinates and animateToRegion, which crash the
  * whole app on Android while Google's map has no size (RID-76).
+ * shortcut: Google zoom only, Apple Maps needs `altitude`; add it if an iPhone app ships (APP-124).
  */
 export function fitCamera(
   points: GeoPoint[],
@@ -26,7 +28,8 @@ export function fitCamera(
   const [left, right] = [Math.min(...xs), Math.max(...xs)];
   const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
   // At zoom z the world is 256 * 2^z dp wide.
-  const zoomFor = (space: number, span: number) => Math.log2(Math.max(space, 1) / (256 * span));
+  const zoomFor = (side: number, pad: number, span: number) =>
+    Math.log2((side - 2 * Math.min(pad, side / 4)) / (256 * span));
 
   return {
     center: {
@@ -35,8 +38,8 @@ export function fitCamera(
     },
     zoom: Math.min(
       MAX_FIT_ZOOM,
-      zoomFor(size.width - 2 * padding.x, right - left),
-      zoomFor(size.height - 2 * padding.y, bottom - top),
+      zoomFor(size.width, padding.x, right - left),
+      zoomFor(size.height, padding.y, bottom - top),
     ),
   };
 }

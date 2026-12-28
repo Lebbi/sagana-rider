@@ -16,8 +16,14 @@ describe("fitCamera (RID-76)", () => {
     expect((world * 0.01) / 360).toBeLessThan(280);
   });
 
-  it("gives a usable zoom when the points are the same or the map is smaller than its padding", () => {
+  it("gives a usable zoom when the points are the same or the map is shorter than its padding", () => {
     expect(fitCamera([farm, farm], { width: 360, height: 640 }).zoom).toBe(18);
-    expect(Number.isFinite(fitCamera([farm, buyer], { width: 10, height: 10 }, { x: 40, y: 80 }).zoom)).toBe(true);
+    // The 1.6 km farm area on Home's 334 dp map, and on a map with less height than the padding.
+    const area = [farm, { latitude: farm.latitude + 0.0144, longitude: farm.longitude + 0.0144 }];
+    const home = fitCamera(area, { width: 360, height: 334 }, { x: 40, y: 80 }).zoom;
+    const short = fitCamera(area, { width: 360, height: 150 }, { x: 40, y: 80 }).zoom;
+    expect(home).toBeGreaterThan(13);
+    expect(short).toBeGreaterThan(12);
+    expect(short).toBeLessThan(home);
   });
 });
