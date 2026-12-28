@@ -13,10 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, part: race, id: old-race }
-          - { js: a217e8fb2da2cd2f706db68bd596d22d39d73b40, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, part: race, id: new-race }
-          - { js: a217e8fb2da2cd2f706db68bd596d22d39d73b40, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, part: home, id: new-home }
-          - { js: a217e8fb2da2cd2f706db68bd596d22d39d73b40, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, part: preview, id: new-preview }
+          - { js: ae3e35ef53bba0f266470a2558d187c12ae41396, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, part: preview, id: new-preview }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

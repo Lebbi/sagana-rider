@@ -9,12 +9,15 @@ def pins():
 def note(tag):
     shot(tag); print(f'[{time.time()-T0:4.0f}s] {tag}: GLThreads {gl()}, pins {pins()}',flush=True)
 def fresh():
-    # Restart the app and hook it before Home has a map.
-    sh('am','force-stop',PKG); launch()
-    for _ in range(40):
-        if pid(): break
-        time.sleep(0.2)
-    trace.attach(pid()); time.sleep(6); return wait('Active tab',60) is not None
+    # Restart the app and hook it before Home has a map. The tracing tool can time out, so try again.
+    for _ in range(4):
+        sh('am','force-stop',PKG); launch()
+        for _ in range(40):
+            if pid(): break
+            time.sleep(0.2)
+        try: trace.attach(pid()); break
+        except Exception as e: print('attach again:',e,flush=True)
+    time.sleep(6); return wait('Active tab',60) is not None
 def held(tag):
     note(tag)
     for l in trace.S.exports_sync.live(): print('      HELD',l,flush=True)
@@ -32,7 +35,7 @@ def scale(v):
 
 if sys.argv[1]=='preview':
     # RID-77: animations on, then off (the testers' phone). The app moves the logo right 5 s after the map is ready.
-    for v in ('1','0'):
+    for v in ('0','1'):
         scale(v)
         for i in range(4):
             mock('mock/searching')
