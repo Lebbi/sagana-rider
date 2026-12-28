@@ -1,6 +1,6 @@
 // Made-up rider API for the emulator. No real people, orders or accounts.
 const http=require('http');
-let status='searching',count=1,long=false;
+let status='searching',count=1,long=false,delay=150;
 const addr=(o)=>({latitude:15.0300,longitude:120.6920,coordinatesMissing:false,street:'27 Sample Avenue',barangay:'Balibago',city:'Angeles',province:'Pampanga',postalCode:null,landmarkNote:'',recipientName:'',recipientPhone:'',...o});
 const order=()=>({orderId:5,orderNumber:'SGN-261225-TEST5',status,createdAt:'2026-12-24T08:00:00Z',shippingFee:116.41,
  pickup:{farmerId:1,farmerName:long?'Sample Garden Integrated Vegetable and Root Crop Farm':"Sample's Garden",farmerPhone:'+639170000001',farmerPhoto:null,address:addr({street:'Purok 1',barangay:'Babo Sacan',city:'Porac',latitude:15.0340,longitude:120.6870}),items:[{productId:1,productName:'Kangkong',variationName:'Type B',quantity:1,unit:'kg',weightKg:1},...['Sample Eggplant Long Purple','Sample Bitter Gourd','Sample Squash'].map((n,i)=>({productId:i+2,productName:n,variationName:'Type A',quantity:2,unit:'kg',weightKg:2}))].slice(0,count)},
@@ -10,8 +10,9 @@ const step=(instruction,maneuver,distance,duration,a,b)=>({instruction,maneuver,
 http.createServer((q,r)=>{let body='';q.on('data',d=>body+=d).on('end',()=>{
  const p=new URL(q.url,'http://x').pathname.replace(/^\/api/,'');
  if(p==='/log'){console.log('RID76CAM',Date.now(),new URL(q.url,'http://x').searchParams.get('m'));r.writeHead(200);return r.end('{}');}
- const J=(d,c=200)=>setTimeout(()=>{console.log(q.method,p,c);r.writeHead(c,{'content-type':'application/json'});r.end(JSON.stringify(d))},150);
+ const J=(d,c=200)=>setTimeout(()=>{console.log(q.method,p,c);r.writeHead(c,{'content-type':'application/json'});r.end(JSON.stringify(d))},delay);
  if(p.startsWith('/shape/')){const [,,c,l]=p.split('/');count=+c;long=l==='long';return J({count,long});}
+ if(p.startsWith('/delay/')){delay=+p.slice(7);return J({delay});}
  if(p.startsWith('/mock/')){status=p.slice(6);return J({status});}
  if(p==='/rider/login')return J({message:'ok',user,token:'made-up',expires_at:'2027-12-31T00:00:00Z'});
  if(p==='/user')return J(user);

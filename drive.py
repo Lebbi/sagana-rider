@@ -40,6 +40,14 @@ if sys.argv[1]=='preview':
             time.sleep(2); k=len(lines()); r=openPreview(f'anim{v}-{i}'); time.sleep(3)
             print('PREVIEW animations',v,'try',i,r,flush=True); held(f'anim{v}-{i}-preview'); since(k)
         native(f'anim{v}')
+elif sys.argv[1]=='race':
+    # RID-78: the order ends while Home is hidden and the answer comes before Home's map is ready again.
+    scale('0'); mock('delay/0')
+    for slow in (0,1500):
+        for i in range(3):
+            t=f'race{slow}-{i}'; mock('mock/searching'); fresh(); mock('mock/picked_up'); time.sleep(14)
+            tab('Active tab'); time.sleep(6); mock('mock/delivered'); trace.S.exports_sync.slow(slow); adb('logcat','-c'); k=len(lines())
+            print('STEP',t,'back Home, delivered',flush=True); back(); time.sleep(9); held(t+'-DELIVERED'); since(k); native(t)
 else:
     # RID-78: pins on Home through an order, going to the delivery page and back.
     for v in ('1','0'):
