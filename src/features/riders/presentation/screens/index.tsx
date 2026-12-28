@@ -605,7 +605,9 @@ export default function DriverHomepageScreen() {
 
           <View style={styles.mapWrap}>
             {/* INTERACTIVE MAP — pinch zoom, pan, markers */}
+            {/* The key gives each stop its own map: Android can bring back a removed pin, such as the buyer's (RID-78). */}
             <NativeMapView
+              key={mapDestination ? `${mapDestination.latitude},${mapDestination.longitude}` : "none"}
               route={null}
               riderLocation={riderLocation ?? null}
               riderHeading={null}

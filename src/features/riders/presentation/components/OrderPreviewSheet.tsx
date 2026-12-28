@@ -127,8 +127,10 @@ export default function OrderPreviewSheet({
   }, [routeKey]);
 
   const sheetDrag = useSheetDrag(onClose, { canDismiss: !accepting });
+  // Keep animationType fixed: a change rebuilds Android's dialog and the map stops drawing (RID-77).
+  // Android's "Remove animations" setting already stops the slide.
   return (
-    <Modal visible animationType={sheetDrag.reduceMotion ? "none" : "slide"} onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.screen}>
         <View style={styles.map}>
           <NativeMapView
