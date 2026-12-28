@@ -29,6 +29,7 @@ import { hasGoogleServices } from "@/lib/googleServices";
 import { DEFAULT_MAP_CENTER } from "@/lib/mapTiles";
 import { FARM_AREA_RADIUS_M } from "@/features/riders/presentation/utils/orderPreview";
 import type { GeoPoint, RouteResponse } from "@/types/maps";
+import { fitCamera, type MapSize } from "@/lib/maps/fitCamera";
 import { buildHasGoogleMapsKey } from "@/lib/maps/googleMapsKey";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
@@ -66,6 +67,13 @@ interface NativeMapViewProps {
 }
 
 type MapStop = { point: GeoPoint; type: "pickup" | "delivery" };
+
+function cornersAround(point: GeoPoint, degrees: number): GeoPoint[] {
+  return [
+    { latitude: point.latitude - degrees, longitude: point.longitude - degrees },
+    { latitude: point.latitude + degrees, longitude: point.longitude + degrees },
+  ];
+}
 
 function isInRegion(region: Region, point: GeoPoint): boolean {
   return (
@@ -360,7 +368,7 @@ function NativeMap({
   const [isLoading, setIsLoading] = useState(true);
   const mapCenter = center ?? destination ?? DEFAULT_MAP_CENTER;
   const headingUp = !!followRider && heading != null;
-  const turnedRef = useRef(false);
+  const [mapSize, setMapSize] = useState<MapSize | null>(null);
 
   const region = {
     latitude: mapCenter.latitude,
@@ -371,63 +379,38 @@ function NativeMap({
   const [visibleRegion, setVisibleRegion] = useState<Region | null>(null);
   const shownPins = areaPins?.filter((p) => isInRegion(visibleRegion ?? region, p));
 
-  // Fit map to show route + rider + destination
+  // Move the camera to the rider, or to show route + rider + destination.
+  // Android crashes the whole app if Google's map has no size when a bounds call
+  // (fitToCoordinates, animateToRegion, initialRegion) reaches it, so use none (RID-76).
   useEffect(() => {
-    if (!mapRef.current) return;
+    if (isLoading || !mapSize?.width || !mapSize.height) return;
+
+    const moveTo = (camera: { center: GeoPoint; zoom: number }, turn = { heading: 0, pitch: 0 }) =>
+      mapRef.current?.animateCamera({ ...camera, ...turn }, { duration: 500 });
 
     if (followRider && riderLocation) {
-      turnedRef.current = headingUp;
-      mapRef.current.animateCamera(
-        headingUp
-          ? { center: riderLocation, zoom: 18, heading: heading ?? 0, pitch: 50 }
-          : { center: riderLocation, zoom: 17, heading: 0, pitch: 0 },
-        { duration: 500 },
-      );
+      if (headingUp) moveTo({ center: riderLocation, zoom: 18 }, { heading: heading ?? 0, pitch: 50 });
+      else moveTo({ center: riderLocation, zoom: 17 });
       return;
-    }
-
-    if (turnedRef.current) {
-      turnedRef.current = false;
-      mapRef.current.setCamera({ heading: 0, pitch: 0 });
     }
 
     const points: GeoPoint[] = [];
     if (destination) points.push(destination);
     if (destination && destinationType === "area") {
       // Keep the whole circle in view, also when the rider is near its middle.
-      const pad = FARM_AREA_RADIUS_M / 111_000;
-      points.push(
-        { latitude: destination.latitude - pad, longitude: destination.longitude - pad },
-        { latitude: destination.latitude + pad, longitude: destination.longitude + pad },
-      );
+      points.push(...cornersAround(destination, FARM_AREA_RADIUS_M / 111_000));
     }
     extraStops?.forEach((s) => points.push(s.point));
     if (riderLocation) points.push(riderLocation);
     if (route?.polyline?.length) points.push(...route.polyline);
 
-    // With 2+ points, fit to show everything
-    if (points.length >= 2) {
-      mapRef.current.fitToCoordinates(
-        points.map((p) => ({ latitude: p.latitude, longitude: p.longitude })),
-        {
-          edgePadding: { top: 80, right: 40, bottom: 80, left: 40 },
-          animated: true,
-        },
-      );
-      return;
-    }
-
-    // Single point (or none): center on the resolved map center
-    mapRef.current.animateToRegion(
-      {
-        latitude: mapCenter.latitude,
-        longitude: mapCenter.longitude,
-        latitudeDelta: 0.02,
-        longitudeDelta: 0.02,
-      },
-      500,
+    // With 2+ points, fit to show everything. Otherwise center on the resolved map center.
+    moveTo(
+      points.length >= 2
+        ? fitCamera(points, mapSize, { x: 40, y: 80 })
+        : fitCamera(cornersAround(mapCenter, 0.01), mapSize),
     );
-  }, [route, riderLocation, destination, destinationType, extraStops, mapCenter, followRider, heading, headingUp]);
+  }, [isLoading, mapSize, route, riderLocation, destination, destinationType, extraStops, mapCenter, followRider, heading, headingUp]);
 
   const handleMapReady = useCallback(() => {
     setIsLoading(false);
@@ -435,12 +418,12 @@ function NativeMap({
   }, [onMapReady]);
 
   return (
-    <View style={styles.container}>
+    <View testID="map-frame" style={styles.container} onLayout={(e) => setMapSize(e.nativeEvent.layout)}>
       <MapView
         ref={mapRef}
         style={styles.nativeMap}
         provider={PROVIDER_DEFAULT}
-        initialRegion={region}
+        initialCamera={{ center: mapCenter, zoom: 14.5, heading: 0, pitch: 0 }}
         showsUserLocation={!!riderLocation && !riderArrow}
         // On Android, padding that changes before the Google map is ready crashes the whole app (RID-74).
         mapPadding={

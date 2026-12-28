@@ -5,8 +5,8 @@ let mockMapsKey = "";
 let mockHasGoogle = true;
 const mockAnimateCamera = jest.fn();
 const mockFitToCoordinates = jest.fn();
-const mockSetCamera = jest.fn();
-let mockMapProps: { mapPadding?: unknown; onMapReady?: () => void } = {};
+const mockAnimateToRegion = jest.fn();
+let mockMapProps: { mapPadding?: unknown; initialRegion?: unknown; onMapReady?: () => void } = {};
 
 jest.mock("expo-constants", () => ({
   __esModule: true,
@@ -23,9 +23,8 @@ jest.mock("react-native-maps", () => {
       mockMapProps = props;
       R.useImperativeHandle(ref, () => ({
         fitToCoordinates: mockFitToCoordinates,
-        animateToRegion: () => {},
+        animateToRegion: mockAnimateToRegion,
         animateCamera: mockAnimateCamera,
-        setCamera: mockSetCamera,
       }));
       return children;
     },
@@ -73,6 +72,7 @@ function renderMap(props: Record<string, unknown> = {}) {
   let tree!: ReactTestRenderer;
   let rerender!: (next: Record<string, unknown>) => void;
   let mapReady!: () => void;
+  let layout!: (width: number, height: number) => void;
   jest.isolateModules(() => {
     const { act, create } = require("react-test-renderer");
     const NativeMapView = require("../NativeMapView").default;
@@ -93,8 +93,14 @@ function renderMap(props: Record<string, unknown> = {}) {
     });
     rerender = (next) => act(() => tree.update(el(next)));
     mapReady = () => act(() => mockMapProps.onMapReady?.());
+    layout = (width, height) =>
+      act(() =>
+        tree.root
+          .find((n) => (n.type as unknown) === "View" && n.props.testID === "map-frame")
+          .props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height } } }),
+      );
   });
-  return Object.assign(tree, { rerender, mapReady });
+  return Object.assign(tree, { rerender, mapReady, layout });
 }
 
 const pinIcons = (tree: ReactTestRenderer) =>
@@ -163,37 +169,61 @@ describe("NativeMapView on a phone", () => {
     expect(pinIcons(tree)).toEqual(["home"]);
   });
 
-  it("follows the rider when asked, and fits the route otherwise", () => {
+  const rider = { latitude: 15.04, longitude: 120.695 };
+
+  it("moves the camera only while the map is ready and has a size, then catches up (RID-76)", () => {
     mockMapsKey = "key";
-    const rider = { latitude: 15.04, longitude: 120.695 };
-    mockAnimateCamera.mockClear();
-    mockFitToCoordinates.mockClear();
-    renderMap({ riderLocation: rider, followRider: true });
-    expect(mockAnimateCamera).toHaveBeenCalledWith(
-      { center: rider, zoom: 17, heading: 0, pitch: 0 },
+    [mockAnimateCamera, mockFitToCoordinates, mockAnimateToRegion].forEach((fn) => fn.mockClear());
+    const map = renderMap();
+    map.rerender({ riderLocation: rider });
+    map.mapReady();
+    map.layout(0, 0);
+    map.rerender({ riderLocation: { ...rider } });
+    expect(mockAnimateCamera).not.toHaveBeenCalled();
+
+    map.layout(360, 640);
+    expect(mockAnimateCamera).toHaveBeenCalledTimes(1);
+    expect(mockAnimateCamera).toHaveBeenLastCalledWith(
+      expect.objectContaining({ center: { latitude: expect.closeTo(15.04, 3), longitude: expect.closeTo(120.695, 5) }, heading: 0, pitch: 0 }),
       { duration: 500 },
     );
-    expect(mockFitToCoordinates).not.toHaveBeenCalled();
 
+    // Back to no size, for example while the screen is hidden: hold, then show the newest position.
+    map.layout(360, 0);
+    const moved = { latitude: 15.09, longitude: 120.695 };
+    map.rerender({ riderLocation: moved, followRider: true });
+    expect(mockAnimateCamera).toHaveBeenCalledTimes(1);
+    map.layout(360, 640);
+    expect(mockAnimateCamera).toHaveBeenLastCalledWith({ center: moved, zoom: 17, heading: 0, pitch: 0 }, { duration: 500 });
+
+    // These crash Android when Google's map has no size, whatever size the app knows of.
+    expect(mockFitToCoordinates).not.toHaveBeenCalled();
+    expect(mockAnimateToRegion).not.toHaveBeenCalled();
+    expect(mockMapProps.initialRegion).toBeUndefined();
+  });
+
+  it("waits for the map to be ready when the size comes first (RID-76)", () => {
+    mockMapsKey = "key";
     mockAnimateCamera.mockClear();
-    renderMap({ riderLocation: rider });
+    const map = renderMap({ riderLocation: rider });
+    map.layout(360, 640);
     expect(mockAnimateCamera).not.toHaveBeenCalled();
-    expect(mockFitToCoordinates).toHaveBeenCalled();
+    map.mapReady();
+    expect(mockAnimateCamera).toHaveBeenCalledTimes(1);
   });
 
   it("turns and tilts the map to the rider's heading, and goes back to north up for the route", () => {
     mockMapsKey = "key";
-    const rider = { latitude: 15.04, longitude: 120.695 };
-    mockAnimateCamera.mockClear();
-    mockSetCamera.mockClear();
     const map = renderMap({ riderLocation: rider, followRider: true, heading: 90 });
+    map.layout(360, 640);
+    map.mapReady();
     expect(mockAnimateCamera).toHaveBeenLastCalledWith(
       { center: rider, zoom: 18, heading: 90, pitch: 50 },
       { duration: 500 },
     );
 
     map.rerender({ riderLocation: rider, followRider: false, heading: null });
-    expect(mockSetCamera).toHaveBeenCalledWith({ heading: 0, pitch: 0 });
+    expect(mockAnimateCamera).toHaveBeenLastCalledWith(expect.objectContaining({ heading: 0, pitch: 0 }), { duration: 500 });
   });
 
   it("sends the map padding only once the Google map is ready (RID-74)", () => {
