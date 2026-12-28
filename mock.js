@@ -1,9 +1,9 @@
 // Made-up rider API for the emulator. No real people, orders or accounts.
 const http=require('http');
 let status='searching',count=1,long=false;
-const addr=(o)=>({latitude:15.08,longitude:120.6,coordinatesMissing:false,street:'27 Sample Avenue',barangay:'Balibago',city:'Angeles',province:'Pampanga',postalCode:null,landmarkNote:'',recipientName:'',recipientPhone:'',...o});
+const addr=(o)=>({latitude:15.0300,longitude:120.6920,coordinatesMissing:false,street:'27 Sample Avenue',barangay:'Balibago',city:'Angeles',province:'Pampanga',postalCode:null,landmarkNote:'',recipientName:'',recipientPhone:'',...o});
 const order=()=>({orderId:5,orderNumber:'SGN-261225-TEST5',status,createdAt:'2026-12-24T08:00:00Z',shippingFee:116.41,
- pickup:{farmerId:1,farmerName:long?'Sample Garden Integrated Vegetable and Root Crop Farm':"Sample's Garden",farmerPhone:'+639170000001',farmerPhoto:null,address:addr({street:'Purok 1',barangay:'Babo Sacan',city:'Porac',latitude:15.0,longitude:120.55}),items:[{productId:1,productName:'Kangkong',variationName:'Type B',quantity:1,unit:'kg',weightKg:1},...['Sample Eggplant Long Purple','Sample Bitter Gourd','Sample Squash'].map((n,i)=>({productId:i+2,productName:n,variationName:'Type A',quantity:2,unit:'kg',weightKg:2}))].slice(0,count)},
+ pickup:{farmerId:1,farmerName:long?'Sample Garden Integrated Vegetable and Root Crop Farm':"Sample's Garden",farmerPhone:'+639170000001',farmerPhoto:null,address:addr({street:'Purok 1',barangay:'Babo Sacan',city:'Porac',latitude:15.0340,longitude:120.6870}),items:[{productId:1,productName:'Kangkong',variationName:'Type B',quantity:1,unit:'kg',weightKg:1},...['Sample Eggplant Long Purple','Sample Bitter Gourd','Sample Squash'].map((n,i)=>({productId:i+2,productName:n,variationName:'Type A',quantity:2,unit:'kg',weightKg:2}))].slice(0,count)},
  delivery:{buyerId:2,buyerName:'Sample Buyer',buyerPhone:'+639170000002',buyerPhoto:null,address:addr({}),noteToRider:''},paymentMethod:'cod',codAmount:154.41});
 const user={id:9,name:'Test Rider',email:'rider@example.test',role:'driver',rider:{id:1,user_id:9,status:'active'}};
 const step=(instruction,maneuver,distance,duration,a,b)=>({instruction,maneuver,distance,duration,name:'San Francisco Street',startCoord:a,endCoord:b});

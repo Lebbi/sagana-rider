@@ -1,2 +1,2 @@
-Throwaway branch for RID-76 (Rider app dies when the order preview opens). Not app code, never merge.
-Builds the release app and opens the preview on an emulator against a made-up order server.
+Throwaway branch for RID-77 and RID-78 (Rider map: empty preview, leftover pin). Not app code, never merge.
+Opens the release app on an emulator against a made-up order server.

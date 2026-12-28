@@ -1,7 +1,7 @@
-name: RID-76 delivery page
+name: RID-77 and RID-78 Rider map
 on:
   push:
-    branches: [loop/r2-repro]
+    branches: [loop/r3-map-repro]
 permissions:
   contents: read
   actions: read
@@ -13,13 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { js: e477606703651c5fdc3286b4bb994b11402deef3, apk: e477606703651c5fdc3286b4bb994b11402deef3, script: drive4.py, arg: "1:short", id: old-1 }
-          - { js: e477606703651c5fdc3286b4bb994b11402deef3, apk: e477606703651c5fdc3286b4bb994b11402deef3, script: drive4.py, arg: "2:short", id: old-2 }
-          - { js: e477606703651c5fdc3286b4bb994b11402deef3, apk: e477606703651c5fdc3286b4bb994b11402deef3, script: drive4.py, arg: "4:short", id: old-4 }
-          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, script: drive4.py, arg: "1:short", id: new-1 }
-          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, script: drive4.py, arg: "2:short", id: new-2 }
-          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, script: drive4.py, arg: "4:short", id: new-4 }
-          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, script: drive5.py, arg: "x", id: new-look }
+          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, part: preview, id: old-preview }
+          - { js: 7e718199b392529abe7f1cd1589ff7556b6fa2fd, apk: f5c09fffcce9c242651e83dab2cdf4b00cd617c2, part: home, id: old-home }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -44,7 +39,7 @@ jobs:
           npx expo export:embed --platform android --dev false --minify true --entry-file node_modules/expo-router/entry.js --bundle-output b.js
           chmod +x node_modules/hermes-compiler/hermesc/linux64-bin/hermesc
           mkdir -p assets && node_modules/hermes-compiler/hermesc/linux64-bin/hermesc -O -emit-binary -w -out assets/index.android.bundle b.js
-          grep -ac RID76CAM assets/index.android.bundle
+          grep -ac "PREVIEW reduceMotion" assets/index.android.bundle
           zip -q -0 ../app.apk assets/index.android.bundle && cd ..
           B=$(dirname $(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1))
           keytool -genkeypair -keystore t.jks -storepass throwaway -alias t -keyalg RSA -validity 2 -dname CN=test 2>/dev/null
@@ -62,9 +57,9 @@ jobs:
           arch: x86_64
           profile: Nexus 5
           ram-size: 4096M
-          disable-animations: true
+          disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash run.sh ${{ matrix.script }} ${{ matrix.arg }}
+          script: bash run.sh ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "out-${{ matrix.id }}", path: out/, retention-days: 3 }

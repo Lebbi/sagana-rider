@@ -1,24 +1,28 @@
 import sys
-# Test-only: logs the preview map's size and the camera, to the phone's log and to the made-up server.
+# Test-only: tells the made-up server what each map does. Nothing else in the app changes.
 D=sys.argv[1]+'/src/features/riders/presentation/components/'
 LOG="""
-function rid76(kind: string, value: unknown) {
-  const line = kind + " " + JSON.stringify(value);
-  console.warn("RID76CAM " + line);
+let r77maps = 0;
+function r77(line: string) {
   const x = new XMLHttpRequest();
   x.open("GET", "http://10.0.2.2:4599/api/log?m=" + encodeURIComponent(line));
   x.send();
 }
 """
-def edit(f,a,b):
-    s=open(D+f,encoding='utf-8',newline='').read().replace('\r\n','\n'); assert s.count(a)==1,(f,s.count(a))
-    open(D+f,'w',encoding='utf-8',newline='\n').write(s.replace(a,b)+LOG)
-edit('OrderPreviewSheet.tsx','<View style={styles.map}>','<View testID="r76" style={styles.map} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; (globalThis as any).r76 = { width, height }; rid76("SIZE", { width, height }); }}>')
-edit('NativeMapView.native.tsx','onMapReady={handleMapReady}',"""onMapReady={() => {
-          handleMapReady();
-          rid76("READY", (globalThis as any).r76 ?? null);
-          const timer = setInterval(() => {
-            if (!mapRef.current) return clearInterval(timer);
-            mapRef.current.getCamera().then((c) => rid76("CAMERA", c)).catch((e) => rid76("CAMERA failed", String(e)));
-          }, 1000);
-        }}""")
+def edit(f,pairs):
+    s=open(D+f,encoding='utf-8',newline='').read().replace('\r\n','\n')
+    for a,b in pairs:
+        assert s.count(a)==1,(f,a,s.count(a)); s=s.replace(a,b)
+    open(D+f,'w',encoding='utf-8',newline='\n').write(s+LOG)
+edit('OrderPreviewSheet.tsx',[('  return (\n    <Modal visible','  useEffect(() => { r77("PREVIEW reduceMotion " + sheetDrag.reduceMotion); }, [sheetDrag.reduceMotion]);\n  return (\n    <Modal visible')])
+edit('NativeMapView.native.tsx',[
+ ('  const mapRef = useRef<MapView>(null);','''  const mapRef = useRef<MapView>(null);
+  const [r77id] = useState(() => (destinationType === "area" ? "preview" : followRider === undefined ? "home" : "active") + "#" + ++r77maps);
+  useEffect(() => { r77(r77id + " MOUNT"); return () => r77(r77id + " UNMOUNT"); }, [r77id]);
+  useEffect(() => { r77(r77id + " DEST " + (destination ? destinationType + " " + destination.latitude + "," + destination.longitude : "none")); }, [r77id, destination?.latitude, destination?.longitude, destinationType]);'''),
+ ('''      mapRef.current?.animateCamera({ ...camera, ...turn }, { duration: 500 });''','''      {
+        mapRef.current?.animateCamera({ ...camera, ...turn }, { duration: 500 });
+        setTimeout(() => mapRef.current?.getCamera().then((c) => r77(r77id + " ASKED " + camera.zoom.toFixed(2) + " " + camera.center.latitude.toFixed(4) + " GOT " + c.zoom?.toFixed(2) + " " + c.center.latitude.toFixed(4))).catch((e) => r77(r77id + " getCamera failed " + e)), 1500);
+      }'''),
+ ('onMapReady={handleMapReady}','onMapReady={() => { handleMapReady(); r77(r77id + " READY"); }}'),
+])
