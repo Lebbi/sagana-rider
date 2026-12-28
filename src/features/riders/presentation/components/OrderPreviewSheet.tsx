@@ -159,38 +159,38 @@ export default function OrderPreviewSheet({
 
         <Animated.View onLayout={sheetDrag.onLayout} style={[styles.panel, { paddingBottom: 16 + insets.bottom }, sheetDrag.sheetStyle]}>
           <SheetHandle panHandlers={sheetDrag.panHandlers} />
-          <Text style={styles.stopAddress}>{t("common.orderNumber", { number: order.orderNumber })}</Text>
-          <View style={styles.panelHeader}>
-            <Text style={styles.fare}>{`₱${order.shippingFee.toFixed(2)}`}</Text>
-            {routeState === "loading" ? (
-              <ActivityIndicator size="small" color={GREEN} />
-            ) : null}
-          </View>
+          <ScrollView>
+            <Text style={styles.stopAddress}>{t("common.orderNumber", { number: order.orderNumber })}</Text>
+            <View style={styles.panelHeader}>
+              <Text style={styles.fare}>{`₱${order.shippingFee.toFixed(2)}`}</Text>
+              {routeState === "loading" ? (
+                <ActivityIndicator size="small" color={GREEN} />
+              ) : null}
+            </View>
 
-          <StopRow
-            color={PICKUP}
-            title={order.pickup.farmerName}
-            address={addressLine(order.pickup.address)}
-            distance={
-              route
-                ? t("preview.aboutDistance", {
-                    distance: roughKm(route.totalDistance),
-                    minutes: Math.max(1, Math.round(route.totalDuration / 60)),
-                  })
-                : undefined
-            }
-          />
-          <StopRow
-            color={DELIVERY}
-            title={order.delivery.buyerName}
-            address={areaLine(order.delivery.address)}
-            last
-          />
-          {pickup && <Text style={styles.afterAccept}>{t("preview.farmArea")}</Text>}
-          <Text style={styles.afterAccept}>{t("orderDetails.afterAccept")}</Text>
+            <StopRow
+              color={PICKUP}
+              title={order.pickup.farmerName}
+              address={addressLine(order.pickup.address)}
+              distance={
+                route
+                  ? t("preview.aboutDistance", {
+                      distance: roughKm(route.totalDistance),
+                      minutes: Math.max(1, Math.round(route.totalDuration / 60)),
+                    })
+                  : undefined
+              }
+            />
+            <StopRow
+              color={DELIVERY}
+              title={order.delivery.buyerName}
+              address={areaLine(order.delivery.address)}
+              last
+            />
+            {pickup && <Text style={styles.afterAccept}>{t("preview.farmArea")}</Text>}
+            <Text style={styles.afterAccept}>{t("orderDetails.afterAccept")}</Text>
 
-          <Text style={styles.itemsLabel}>{t("preview.products", { count: order.pickup.items.length })}</Text>
-          <ScrollView style={styles.items} showsVerticalScrollIndicator={false}>
+            <Text style={styles.itemsLabel}>{t("preview.products", { count: order.pickup.items.length })}</Text>
             {order.pickup.items.map((item, index) => (
               <Text key={`${item.productId}-${index}`} style={styles.itemText}>
                 {itemLine(item)}
@@ -248,6 +248,7 @@ const styles = StyleSheet.create({
   },
   mapNoteText: { fontFamily: fontFamily.medium, fontSize: 13, color: INK },
   panel: {
+    maxHeight: "70%", // the map keeps the rest, also with large text (RID-76)
     backgroundColor: "#FFFFFF",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
@@ -276,7 +277,6 @@ const styles = StyleSheet.create({
   afterAccept: { fontFamily: fontFamily.medium, fontSize: 13, color: MUTED, lineHeight: 18, marginBottom: 8 },
   stopDistance: { fontFamily: fontFamily.semiBold, fontSize: 14, color: INK, paddingLeft: 8 },
   itemsLabel: { fontFamily: fontFamily.semiBold, fontSize: 13, color: MUTED, marginTop: 4, marginBottom: 6 },
-  items: { maxHeight: 108 },
   itemText: { fontFamily: fontFamily.medium, fontSize: 15, color: INK, lineHeight: 22 },
   acceptButton: {
     marginTop: 14,

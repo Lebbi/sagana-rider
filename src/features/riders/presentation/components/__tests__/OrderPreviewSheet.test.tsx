@@ -1,0 +1,59 @@
+import { expect, it, jest } from "@jest/globals";
+import React from "react";
+import { ScrollView, StyleSheet } from "react-native";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+
+import OrderPreviewSheet from "../OrderPreviewSheet";
+import type { RiderOrder } from "@/types/maps";
+
+jest.mock("@/features/riders/presentation/components/NativeMapView", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/features/riders/presentation/components/MapboxAttribution", () => ({ __esModule: true, default: () => null }));
+
+jest.mock("@react-native-async-storage/async-storage", () => ({
+  getItem: () => Promise.resolve(null),
+  setItem: () => Promise.resolve(),
+}));
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 0, left: 0, right: 0 }) }));
+
+const address = { street: "", barangay: "Sample", city: "Sample City", coordinatesMissing: true };
+const order = {
+  orderId: 1,
+  orderNumber: "TEST-1",
+  status: "searching",
+  shippingFee: 50,
+  pickup: {
+    farmerName: "Sample Garden",
+    address,
+    items: ["Kangkong", "Eggplant", "Squash", "Okra"].map((productName, i) => ({
+      productId: i,
+      productName,
+      quantity: 1,
+      unit: "kg",
+    })),
+  },
+  delivery: { buyerName: "Sample Buyer", address },
+} as unknown as RiderOrder;
+
+it("keeps room for the map and keeps Accept in reach when the text is large (RID-76)", async () => {
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(
+      <OrderPreviewSheet order={order} riderLocation={null} accepting={false} onAccept={() => {}} onClose={() => {}} />,
+    );
+  });
+  const scrolls = tree.root.findAllByType(ScrollView);
+  expect(scrolls).toHaveLength(1);
+  const inScroll = (match: (n: ReactTestInstance) => boolean) => scrolls[0].findAll(match).length > 0;
+  const accept = (n: ReactTestInstance) => n.props.accessibilityLabel === "Accept this delivery";
+
+  // The long text scrolls; the button stays below it, outside the scrolling part.
+  expect(inScroll((n) => n.props.children === "Sample Garden")).toBe(true);
+  expect(inScroll((n) => String(n.props.children).includes("Okra"))).toBe(true);
+  expect(inScroll(accept)).toBe(false);
+  expect(tree.root.findAll(accept).length).toBeGreaterThan(0);
+
+  let panel: ReactTestInstance | null = scrolls[0].parent;
+  while (panel && !StyleSheet.flatten(panel.props.style)?.maxHeight) panel = panel.parent;
+  expect(StyleSheet.flatten(panel?.props.style)).toMatchObject({ maxHeight: "70%" });
+  await act(async () => tree.unmount());
+}, 20000);
