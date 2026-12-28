@@ -1,6 +1,6 @@
 import { expect, it, jest } from "@jest/globals";
 import React from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import { AccessibilityInfo, Modal, ScrollView, StyleSheet } from "react-native";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 
 import OrderPreviewSheet from "../OrderPreviewSheet";
@@ -56,4 +56,23 @@ it("keeps room for the map and keeps Accept in reach when the text is large (RID
   while (panel && !StyleSheet.flatten(panel.props.style)?.maxHeight) panel = panel.parent;
   expect(StyleSheet.flatten(panel?.props.style)).toMatchObject({ maxHeight: "70%" });
   await act(async () => tree.unmount());
+}, 20000);
+
+// Android rebuilds the whole dialog when this prop changes, and the map in it stops following the app.
+it("never changes the dialog's animation while the preview is open (RID-77)", async () => {
+  let answer!: (reduceMotion: boolean) => void;
+  const setting = jest
+    .spyOn(AccessibilityInfo, "isReduceMotionEnabled")
+    .mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(
+      <OrderPreviewSheet order={order} riderLocation={null} accepting={false} onAccept={() => {}} onClose={() => {}} />,
+    );
+  });
+  const opened = tree.root.findByType(Modal).props.animationType;
+  await act(async () => answer(true));
+  expect(tree.root.findByType(Modal).props.animationType).toBe(opened);
+  await act(async () => tree.unmount());
+  setting.mockRestore();
 }, 20000);

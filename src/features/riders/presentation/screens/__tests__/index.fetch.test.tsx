@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import React from "react";
 import { act, create } from "react-test-renderer";
-import { AppState, Text } from "react-native";
+import { AppState, ScrollView, Text } from "react-native";
 
 const mockGetRiderOrders = jest.fn(async () => [] as unknown[]);
 const mockGetRiderSettings = jest.fn(async () => ({ autoAccept: false, isOnline: true }));
@@ -35,10 +35,17 @@ jest.mock("@/constants/IconTheme", () => ({
   MaterialIcons: () => null,
 }));
 const mockMap = jest.fn((_props: { destination: unknown }) => null);
-jest.mock("@/features/riders/presentation/components/NativeMapView", () => ({
-  __esModule: true,
-  default: (props: { destination: unknown }) => mockMap(props),
-}));
+const mockMapClosed = jest.fn();
+jest.mock("@/features/riders/presentation/components/NativeMapView", () => {
+  const R = require("react");
+  return {
+    __esModule: true,
+    default: (props: { destination: unknown }) => {
+      R.useEffect(() => () => mockMapClosed(), []);
+      return mockMap(props);
+    },
+  };
+});
 jest.mock("@/features/riders/presentation/components/OrderPreviewSheet", () => ({
   __esModule: true,
   default: () => null,
@@ -336,6 +343,30 @@ describe("buyer details on the order card (RID-67)", () => {
       expect(text).toContain(value);
     }
     expect(mockMap.mock.lastCall?.[0].destination).toEqual({ latitude: 15, longitude: 120 });
+  }, 20000);
+
+  // A pin removed while Home is hidden comes back on Android, so only a new map is sure to have none.
+  it("opens a new map when the stop changes and when the order ends (RID-78)", async () => {
+    let orders = [order("accepted")];
+    mockGetRiderOrders.mockImplementation(async () => orders);
+    let tree!: ReturnType<typeof create>;
+    await act(async () => {
+      tree = create(<HomeScreen />);
+    });
+    await flush();
+    const refetch = async (next: typeof orders) => {
+      orders = next;
+      mockMapClosed.mockClear();
+      await act(async () => tree.root.findByType(ScrollView).props.refreshControl.props.onRefresh());
+      await flush();
+      return mockMapClosed.mock.calls.length;
+    };
+    expect(await refetch([order("to_pickup")])).toBe(0);
+    expect(await refetch([order("picked_up")])).toBe(1);
+    expect(await refetch([])).toBe(1);
+    expect(mockMap.mock.lastCall?.[0].destination).toBeNull();
+    await act(async () => tree.unmount());
+    mockGetRiderOrders.mockImplementation(async () => []);
   }, 20000);
 
   it("never draws a placeholder as the buyer's pin", async () => {
