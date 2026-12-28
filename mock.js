@@ -3,12 +3,13 @@ const http=require('http');
 let status='searching';
 const addr=(o)=>({latitude:15.08,longitude:120.6,coordinatesMissing:false,street:'27 Sample Avenue',barangay:'Balibago',city:'Angeles',province:'Pampanga',postalCode:null,landmarkNote:'',recipientName:'',recipientPhone:'',...o});
 const order=()=>({orderId:5,orderNumber:'SGN-261225-TEST5',status,createdAt:'2026-12-24T08:00:00Z',shippingFee:116.41,
- pickup:{farmerId:1,farmerName:'Sample Garden',farmerPhone:'+639170000001',farmerPhoto:null,address:addr({street:'Purok 1',barangay:'Babo Sacan',city:'Porac',latitude:15.0,longitude:120.55}),items:[{productId:1,productName:'Kangkong',variationName:'Type B',quantity:1,unit:'kg',weightKg:1}]},
+ pickup:{farmerId:1,farmerName:'Sample Garden Integrated Vegetable and Root Crop Farm',farmerPhone:'+639170000001',farmerPhoto:null,address:addr({street:'Purok 1',barangay:'Babo Sacan',city:'Porac',latitude:15.0,longitude:120.55}),items:[{productId:1,productName:'Kangkong',variationName:'Type B',quantity:1,unit:'kg',weightKg:1},...['Sample Eggplant Long Purple','Sample Bitter Gourd','Sample Squash'].map((n,i)=>({productId:i+2,productName:n,variationName:'Type A',quantity:2,unit:'kg',weightKg:2}))]},
  delivery:{buyerId:2,buyerName:'Sample Buyer',buyerPhone:'+639170000002',buyerPhoto:null,address:addr({}),noteToRider:''},paymentMethod:'cod',codAmount:154.41});
 const user={id:9,name:'Test Rider',email:'rider@example.test',role:'driver',rider:{id:1,user_id:9,status:'active'}};
 const step=(instruction,maneuver,distance,duration,a,b)=>({instruction,maneuver,distance,duration,name:'San Francisco Street',startCoord:a,endCoord:b});
 http.createServer((q,r)=>{let body='';q.on('data',d=>body+=d).on('end',()=>{
  const p=new URL(q.url,'http://x').pathname.replace(/^\/api/,'');
+ if(p==='/log'){console.log('RID76CAM',Date.now(),new URL(q.url,'http://x').searchParams.get('m'));r.writeHead(200);return r.end('{}');}
  const J=(d,c=200)=>setTimeout(()=>{console.log(q.method,p,c);r.writeHead(c,{'content-type':'application/json'});r.end(JSON.stringify(d))},150);
  if(p.startsWith('/mock/')){status=p.slice(6);return J({status});}
  if(p==='/rider/login')return J({message:'ok',user,token:'made-up',expires_at:'2027-12-31T00:00:00Z'});

@@ -33,7 +33,8 @@ def adb(*a):
         h=hit(int(c[2]),int(c[3])) or ''
         if 'SGN' in h:
             if S['bug']: S.update(pid=0,scr='off',log="FATAL EXCEPTION: main\nMap size can't be 0\n")
-            else: S['scr']='preview'
+            else:
+                S['scr']='preview'; open('mock.log','a').write('RID76CAM 1 SIZE {"height":50}\nRID76CAM 2 READY {"height":50}\nRID76CAM 3 CAMERA {"zoom":12}\n')
         elif 'waiting' in h: S['y']=900
         elif 'Close' in h: S['scr']='home'
         elif 'Home tab' in h: S.update(scr='home',y=1900)

@@ -41,7 +41,7 @@ def pid(): return sh('pidof',PKG).strip()
 def crash(tag):
     log=adb('logcat','-d'); open(f'{OUT}/{tag}.log','w',encoding='utf8').write(log)
     L=log.splitlines(); hit=next((j for j,l in enumerate(L) if 'FATAL EXCEPTION' in l),None)
-    for l in (L[hit:hit+16] if hit is not None else ['no FATAL EXCEPTION in the log']): print('   ',l[:220],flush=True)
+    for l in (L[hit:hit+24] if hit is not None else ['no FATAL EXCEPTION in the log']): print('   ',l[:220],flush=True)
 def restart(): sh('am','force-stop',PKG); launch(); time.sleep(7); return wait('Active tab',60) is not None
 def card():
     for _ in range(9):
@@ -64,3 +64,9 @@ def openPreview(tag):
     ok=find(dump(),'Close order preview') is not None
     if pid()!=p: crash(tag); return 'DIED'
     return 'OPEN' if ok else None
+
+def lines():
+    try: return [l.split('RID76CAM ',1)[1].strip() for l in open('mock.log',encoding='utf8') if 'RID76CAM' in l]
+    except FileNotFoundError: return []
+def mapbox():
+    ns=dump(); return [(n.get('class','').split('.')[-1],n.get('bounds')) for n in ns if 'google map' in lab(n).lower() or 'Texture' in n.get('class','') or 'SurfaceView' in n.get('class','')]

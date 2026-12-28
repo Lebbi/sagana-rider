@@ -34,14 +34,12 @@ jobs:
         run: |
           set -e
           git clone -q https://github.com/Lebbi/sagana-rider.git src && cd src && git checkout -q ${{ matrix.ref }}
-          F=src/features/riders/presentation/components/NativeMapView.native.tsx
-          sed -i 's#onMapReady={handleMapReady}#onMapReady={() => { handleMapReady(); setInterval(() => { mapRef.current?.getCamera().then((c) => console.warn("RID76CAM " + JSON.stringify(c))).catch((e) => console.warn("RID76CAM failed " + e)); }, 1000); }}#' $F
-          grep -c RID76CAM $F
+          python3 ../patch.py .
           npm ci --silent
           npx expo export:embed --platform android --dev false --minify true --entry-file node_modules/expo-router/entry.js --bundle-output b.js
           chmod +x node_modules/hermes-compiler/hermesc/linux64-bin/hermesc
           mkdir -p assets && node_modules/hermes-compiler/hermesc/linux64-bin/hermesc -O -emit-binary -w -out assets/index.android.bundle b.js
-          grep -ac '10.0.2.2:4599/api' assets/index.android.bundle
+          grep -ac RID76CAM assets/index.android.bundle
           zip -q -0 ../app.apk assets/index.android.bundle && cd ..
           B=$(dirname $(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1))
           keytool -genkeypair -keystore t.jks -storepass throwaway -alias t -keyalg RSA -validity 2 -dname CN=test 2>/dev/null

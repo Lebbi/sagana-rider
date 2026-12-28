@@ -8,14 +8,17 @@ def press(s):
 def alive(tag,p):
     ok=pid()==p; print(f'RESULT {tag}:','alive' if ok else 'DIED',flush=True); ok or crash(tag); return ok
 
+seen=0
 def snap(tag):
-    shot(tag); L=[l for l in adb('logcat','-d').splitlines() if 'RID76CAM' in l]
-    print('CAM',tag,L[-1].split('RID76CAM',1)[1].strip()[:420] if L else 'none',flush=True); adb('logcat','-c')
+    global seen
+    shot(tag); L=lines(); new=L[seen:]; seen=len(L)
+    for l in [x for x in new if 'CAMERA' not in x][:12]+[x for x in new if 'CAMERA' in x][-1:]: print('CAM',tag,l[:300],flush=True)
+    if not new: print('CAM',tag,'none',flush=True)
 time.sleep(4); snap('home')
 for i in range(3):
     if restart():
         r=openPreview(f'cam{i}')
-        if r=='OPEN': time.sleep(2); snap(f'preview{i}')
+        time.sleep(2); snap(f'preview{i}')
         print(f'PREVIEW {i}: {r}',flush=True)
 for stage in ('to_pickup','picked_up'):
     mock(stage); adb('logcat','-c'); restart(); snap(f'{stage}-0-home'); tap(wait('Active tab',20)); wait('Turn the map north up',25); time.sleep(4)

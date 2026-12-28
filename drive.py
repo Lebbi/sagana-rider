@@ -6,7 +6,7 @@ for i in range(N):
     # Even tries start the app again; odd tries reopen the preview in the same run.
     if (i%2==0 or not alive) and not restart(): shot(f'{i}-nohome'); print(f'TRY {i}: home not shown',flush=True); alive=False; continue
     r=openPreview(f'try{i}'); alive=r=='OPEN'; died+=r=='DIED'; opened+=r=='OPEN'
-    if i<4: shot(f'try{i}-{r}')
+    if i<4 or i%10==9: shot(f'try{i}-{r}'); print('   map on screen',mapbox(),flush=True)
     print(f'TRY {i}: {r}',flush=True)
     if r=='OPEN':
         c=find(dump(),'Close order preview')
