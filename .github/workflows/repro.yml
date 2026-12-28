@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         ref: [e477606703651c5fdc3286b4bb994b11402deef3, f5c09fffcce9c242651e83dab2cdf4b00cd617c2]
-        script: [drive.py, drive2.py, drive3.py]
+        script: [drive.py, drive3.py]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -35,7 +35,7 @@ jobs:
           set -e
           git clone -q https://github.com/Lebbi/sagana-rider.git src && cd src && git checkout -q ${{ matrix.ref }}
           F=src/features/riders/presentation/components/NativeMapView.native.tsx
-          sed -i 's#onRegionChangeComplete={setVisibleRegion}#onRegionChangeComplete={(r) => { setVisibleRegion(r); mapRef.current?.getCamera().then((c) => console.warn("RID76CAM " + JSON.stringify({ r, c }))).catch(() => console.warn("RID76CAM " + JSON.stringify({ r }))); }}#' $F
+          sed -i 's#onMapReady={handleMapReady}#onMapReady={() => { handleMapReady(); setInterval(() => { mapRef.current?.getCamera().then((c) => console.warn("RID76CAM " + JSON.stringify(c))).catch((e) => console.warn("RID76CAM failed " + e)); }, 1000); }}#' $F
           grep -c RID76CAM $F
           npm ci --silent
           npx expo export:embed --platform android --dev false --minify true --entry-file node_modules/expo-router/entry.js --bundle-output b.js
@@ -59,7 +59,7 @@ jobs:
           arch: x86_64
           profile: Nexus 5
           ram-size: 4096M
-          disable-animations: false
+          disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash run.sh ${{ matrix.script }}
       - uses: actions/upload-artifact@v4
