@@ -179,6 +179,10 @@ describe("NativeMapView on a phone", () => {
     map.mapReady();
     map.layout(0, 0);
     map.rerender({ riderLocation: { ...rider } });
+    // These crash Android when Google's map has no size, whatever size the app knows of.
+    expect(mockFitToCoordinates).not.toHaveBeenCalled();
+    expect(mockAnimateToRegion).not.toHaveBeenCalled();
+    expect(mockMapProps.initialRegion).toBeUndefined();
     expect(mockAnimateCamera).not.toHaveBeenCalled();
 
     map.layout(360, 640);
@@ -195,11 +199,6 @@ describe("NativeMapView on a phone", () => {
     expect(mockAnimateCamera).toHaveBeenCalledTimes(1);
     map.layout(360, 640);
     expect(mockAnimateCamera).toHaveBeenLastCalledWith({ center: moved, zoom: 17, heading: 0, pitch: 0 }, { duration: 500 });
-
-    // These crash Android when Google's map has no size, whatever size the app knows of.
-    expect(mockFitToCoordinates).not.toHaveBeenCalled();
-    expect(mockAnimateToRegion).not.toHaveBeenCalled();
-    expect(mockMapProps.initialRegion).toBeUndefined();
   });
 
   it("waits for the map to be ready when the size comes first (RID-76)", () => {
