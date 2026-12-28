@@ -1,7 +1,7 @@
-name: RID-74 reproduction
+name: RID-76 reproduction
 on:
   push:
-    branches: [loop/r1-repro]
+    branches: [loop/r2-repro]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [0495c18c26d5fb69b8cbf35e5b9ade76dbf40e41]
+        ref: [e477606703651c5fdc3286b4bb994b11402deef3, f5c09fffcce9c242651e83dab2cdf4b00cd617c2]
     steps:
       - uses: actions/checkout@v4
       - name: App source
@@ -53,7 +53,7 @@ jobs:
           arch: x86_64
           profile: Nexus 5
           ram-size: 4096M
-          disable-animations: true
+          disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash run.sh
       - uses: actions/upload-artifact@v4
