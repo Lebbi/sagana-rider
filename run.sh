@@ -4,5 +4,5 @@ adb install -r -g app.apk
 adb shell settings put system font_scale 1.0
 adb emu geo fix 120.6 15.08
 adb logcat -G 8M
-python3 drive.py ${1:-20}
+python3 drive2.py
 mkdir -p out; cp mock.log out/

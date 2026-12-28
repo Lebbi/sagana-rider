@@ -1,47 +1,31 @@
-name: RID-76 reproduction
+name: RID-76 delivery page
 on:
   push:
     branches: [loop/r2-repro]
 permissions:
   contents: read
+  actions: read
 jobs:
   repro:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         ref: [e477606703651c5fdc3286b4bb994b11402deef3, f5c09fffcce9c242651e83dab2cdf4b00cd617c2]
     steps:
       - uses: actions/checkout@v4
-      - name: App source
-        run: git clone -q https://github.com/Lebbi/sagana-rider.git src && git -C src checkout -q ${{ matrix.ref }} && git -C src log -1 --oneline
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { cache-read-only: false }
-      - name: Room and memory
+      - uses: actions/download-artifact@v4
+        with: { name: "apk-${{ matrix.ref }}", run-id: 52247696834, github-token: "${{ github.token }}" }
+      - name: The app must not know the live server or update address
         run: |
-          mkdir -p ~/.gradle && echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
-      - name: Build the release app against the made-up server
-        env:
-          EXPO_PUBLIC_API_URL: http://10.0.2.2:4599/api
-          GOOGLE_MAPS_API_KEY: not-a-real-key
-          SENTRY_DISABLE_AUTO_UPLOAD: "true"
-          CI: "1"
-        run: |
-          cd src
-          sed -i 's#https://u.expo.dev/[a-z0-9-]*#http://10.0.2.2:4599/updates#' app.json
-          npm ci --silent
-          npx expo prebuild --platform android --no-install --clean
-          sed -i 's#<application #<application android:usesCleartextTraffic="true" #' android/app/src/main/AndroidManifest.xml
-          cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --build-cache -q > build.log 2>&1 || { tail -60 build.log; exit 1; }
-          cp app/build/outputs/apk/release/app-release.apk ../../app.apk
-      - uses: actions/upload-artifact@v4
-        with: { name: "apk-${{ matrix.ref }}", path: app.apk, retention-days: 2 }
+          sha256sum app.apk; mkdir x && cd x && unzip -q ../app.apk
+          echo "made-up server in the bundle: $(grep -ac '10.0.2.2:4599/api' assets/index.android.bundle)"
+          A=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1); $A dump xmltree --file AndroidManifest.xml ../app.apk > ../m.txt
+          grep -A2 'EXPO_UPDATE_URL' ../m.txt; ! grep -q 'u.expo.dev' ../m.txt; grep -q '10.0.2.2:4599/updates' ../m.txt
+          cd .. && rm -rf x
+      - name: Block the live server and update address anyway
+        run: for h in sagana-api.onrender.com u.expo.dev; do for i in $(getent ahostsv4 $h | cut -d' ' -f1 | sort -u); do sudo iptables -I OUTPUT -d $i -j REJECT; done; done; sudo iptables -L OUTPUT -n | grep -c REJECT
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
