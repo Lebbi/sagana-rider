@@ -24,5 +24,8 @@ edit('NativeMapView.native.tsx',[
         mapRef.current?.animateCamera({ ...camera, ...turn }, { duration: 500 });
         setTimeout(() => mapRef.current?.getCamera().then((c) => r77(r77id + " ASKED " + camera.zoom.toFixed(2) + " " + camera.center.latitude.toFixed(4) + " GOT " + c.zoom?.toFixed(2) + " " + c.center.latitude.toFixed(4))).catch((e) => r77(r77id + " getCamera failed " + e)), 1500);
       }'''),
- ('onMapReady={handleMapReady}','onMapReady={() => { handleMapReady(); r77(r77id + " READY"); }}'),
+ ('onMapReady={handleMapReady}','onMapReady={() => { handleMapReady(); r77(r77id + " READY"); if (r77id.startsWith("preview")) setTimeout(() => setR77pad(true), 5000); }}'),
+ # Padding moves the Google logo, so a screenshot shows whether the app still controls the map on screen.
+ ('          !isLoading && followRider && followPadding','          r77pad ? { left: 120, top: 0, right: 0, bottom: 0 } : !isLoading && followRider && followPadding'),
+ ('  const colors = useColors();\n  const t = useT();\n  const [isLoading, setIsLoading] = useState(true);\n  const mapCenter','  const [r77pad, setR77pad] = useState(false);\n  const colors = useColors();\n  const t = useT();\n  const [isLoading, setIsLoading] = useState(true);\n  const mapCenter'),
 ])
