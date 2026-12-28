@@ -38,13 +38,11 @@ const mockMap = jest.fn((_props: { destination: unknown }) => null);
 const mockMapClosed = jest.fn();
 jest.mock("@/features/riders/presentation/components/NativeMapView", () => {
   const R = require("react");
-  return {
-    __esModule: true,
-    default: (props: { destination: unknown }) => {
-      R.useEffect(() => () => mockMapClosed(), []);
-      return mockMap(props);
-    },
-  };
+  function MockMap(props: { destination: unknown }) {
+    R.useEffect(() => () => mockMapClosed(), []);
+    return mockMap(props);
+  }
+  return { __esModule: true, default: MockMap };
 });
 jest.mock("@/features/riders/presentation/components/OrderPreviewSheet", () => ({
   __esModule: true,
