@@ -45,6 +45,10 @@ jest.mock("@/lib/riderChatApi", () => ({
 }));
 
 import DeliveryChatPage from "../DeliveryChatPage";
+import { setLanguage } from "@/lib/i18n";
+
+// The app starts in Tagalog; these tests read the English text.
+setLanguage("en");
 
 const chat = (readOnly = false) => ({
   id: 55,

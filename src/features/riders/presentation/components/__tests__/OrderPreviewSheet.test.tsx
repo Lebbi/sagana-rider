@@ -5,6 +5,10 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from "rea
 
 import OrderPreviewSheet from "../OrderPreviewSheet";
 import type { RiderOrder } from "@/types/maps";
+import { setLanguage } from "@/lib/i18n";
+
+// The app starts in Tagalog; these tests read the English text.
+setLanguage("en");
 
 jest.mock("@/features/riders/presentation/components/NativeMapView", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/features/riders/presentation/components/MapboxAttribution", () => ({ __esModule: true, default: () => null }));

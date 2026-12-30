@@ -31,6 +31,10 @@ jest.mock("@/lib/permissionAsk", () => ({ askRiderPermissions: async () => false
 jest.mock("@/utils/errorHandler", () => ({ handleApiError: jest.fn(), handleApiSuccess: jest.fn() }));
 
 import RiderOrderDetailScreen from "@/app/rider/orders/[id]";
+import { setLanguage } from "@/lib/i18n";
+
+// The app starts in Tagalog; these tests read the English text.
+setLanguage("en");
 
 const address = { street: "", barangay: "San Agustin", city: "San Fernando", province: "Pampanga", landmarkNote: "" };
 const order = (status: string) => ({

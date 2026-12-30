@@ -253,7 +253,7 @@ export default function RiderProfile() {
               <Pressable
                 onPress={handleOpenGarage}
                 accessibilityRole="button"
-                accessibilityLabel="Edit vehicle details"
+                accessibilityLabel={t("profile.editVehicle")}
               >
                 <MaterialIcons
                   name={IconTheme.more}
@@ -338,7 +338,7 @@ export default function RiderProfile() {
               style={styles.settingRow}
               onPress={() => router.push("/tabs/EditProfilePage" as never)}
               accessibilityRole="button"
-              accessibilityLabel="Edit profile"
+              accessibilityLabel={t("profile.editProfile")}
             >
               <View style={styles.settingLeft}>
                 <View style={styles.settingIconCircle}>
@@ -363,7 +363,7 @@ export default function RiderProfile() {
               style={styles.settingRow}
               onPress={() => setIsLanguageModalVisible(true)}
               accessibilityRole="button"
-              accessibilityLabel="Language"
+              accessibilityLabel={t("profile.language")}
             >
               <View style={styles.settingLeft}>
                 <View style={styles.settingIconCircle}>
@@ -390,7 +390,7 @@ export default function RiderProfile() {
               style={styles.settingRow}
               onPress={() => setIsTextSizeModalVisible(true)}
               accessibilityRole="button"
-              accessibilityLabel="Text size"
+              accessibilityLabel={t("profile.textSize")}
             >
               <View style={styles.settingLeft}>
                 <View style={styles.settingIconCircle}>
@@ -445,7 +445,7 @@ export default function RiderProfile() {
               style={styles.settingRow}
               onPress={() => null}
               accessibilityRole="button"
-              accessibilityLabel="Report a problem"
+              accessibilityLabel={t("profile.reportProblem")}
             >
               <View style={styles.settingLeft}>
                 <View style={styles.settingIconCircle}>
@@ -467,7 +467,7 @@ export default function RiderProfile() {
               style={styles.settingRow}
               onPress={() => null}
               accessibilityRole="button"
-              accessibilityLabel="Help"
+              accessibilityLabel={t("profile.help")}
             >
               <View style={styles.settingLeft}>
                 <View style={styles.settingIconCircle}>
@@ -489,7 +489,7 @@ export default function RiderProfile() {
               style={styles.settingRow}
               onPress={() => null}
               accessibilityRole="button"
-              accessibilityLabel="Legal and policies"
+              accessibilityLabel={t("profile.legal")}
             >
               <View style={styles.settingLeft}>
                 <View style={styles.settingIconCircle}>
@@ -514,7 +514,7 @@ export default function RiderProfile() {
               style={styles.settingRow}
               onPress={handleLogout}
               accessibilityRole="button"
-              accessibilityLabel="Log out"
+              accessibilityLabel={t("profile.logout")}
             >
               <View style={styles.settingLeft}>
                 <View style={styles.settingIconCircle}>
@@ -731,7 +731,7 @@ export default function RiderProfile() {
               onPress={handleSaveGarage}
               disabled={isGarageSaving}
               accessibilityRole="button"
-              accessibilityLabel="Save vehicle details"
+              accessibilityLabel={t("profile.saveVehicle")}
             >
               {isGarageSaving ? (
                 <ActivityIndicator size="small" color={colors.white} />

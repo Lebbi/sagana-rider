@@ -2,6 +2,10 @@ import { describe, expect, it, jest } from "@jest/globals";
 
 import api from "@/lib/api";
 import { deleteAccount, deleteErrorMessages, isSessionGone } from "@/lib/accountDeletion";
+import { setLanguage } from "@/lib/i18n";
+
+// The app starts in Tagalog; these tests read the English text.
+setLanguage("en");
 
 jest.mock("@/lib/api", () => ({ __esModule: true, default: { delete: jest.fn() } }));
 jest.mock("@react-native-async-storage/async-storage", () =>

@@ -65,6 +65,10 @@ jest.mock("@/lib/riderOutbox", () => ({
 }));
 
 import ActiveDeliveryPage from "../ActiveDeliveryPage";
+import { setLanguage } from "@/lib/i18n";
+
+// The app starts in Tagalog; these tests read the English text.
+setLanguage("en");
 
 const WAITING = "The buyer’s phone and full address will show here once SAGANA gets your pickup. This needs signal.";
 

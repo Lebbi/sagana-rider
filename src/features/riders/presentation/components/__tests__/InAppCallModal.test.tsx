@@ -43,6 +43,10 @@ jest.mock("@/lib/voiceCall", () => ({
 }));
 
 import InAppCallModal from "../InAppCallModal";
+import { setLanguage } from "@/lib/i18n";
+
+// The app starts in Tagalog; these tests read the English text.
+setLanguage("en");
 
 const CREDS = { app_id: "a", channel: "order-7-3", uid: 9, token: "007x", expires_in: 600 };
 

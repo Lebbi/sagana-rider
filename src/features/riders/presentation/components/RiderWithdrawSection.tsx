@@ -15,6 +15,7 @@ import {
 import { showSaganaToast } from "@/components/ui/saganaToastConfig";
 import { fontFamily, fontWeight } from "@/constants/FontTheme";
 import { useColors } from "@/hooks/useColors";
+import { dateLocale } from "@/lib/dateLocale";
 import { useT, type TextKey } from "@/lib/i18n";
 import { tidyPhilippineMobile } from "@/lib/phoneNumber";
 import {
@@ -126,7 +127,7 @@ export function RiderWithdrawSection({ withdrawable, min, withdrawals, formatPes
           <View key={w.id} style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={styles.text}>
-                {new Date(w.requested_at).toLocaleDateString("en-PH", { month: "short", day: "numeric" })} ·{" "}
+                {new Date(w.requested_at).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" })} ·{" "}
                 {formatPeso(Number(w.amount))}
               </Text>
               {w.status === "completed" && w.reference_number ? (

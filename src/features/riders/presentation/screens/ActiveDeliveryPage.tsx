@@ -780,7 +780,7 @@ export default function ActiveDeliveryPage() {
     .coordinatesMissing;
   const headerName = isPhaseOne
     ? resolveFarmerName(order.pickup)
-    : (order.delivery.buyerName ?? "Buyer");
+    : (order.delivery.buyerName ?? t("common.buyer"));
   const headerNumber = isPhaseOne
     ? (order.pickup.farmerPhone ?? "")
     : (order.delivery.buyerPhone ?? "");

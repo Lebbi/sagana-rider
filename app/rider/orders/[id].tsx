@@ -15,6 +15,7 @@ import { useColors } from "@/hooks/useColors";
 import { IconTheme, MaterialIcons } from "@/constants/IconTheme";
 import { fontFamily } from "@/constants/FontTheme";
 import { isBeforePickup } from "@/lib/deliveryStage";
+import { dateLocale } from "@/lib/dateLocale";
 import { t, useT } from "@/lib/i18n";
 import { getRiderOrderById } from "@/lib/riderOrdersApi";
 import { acceptOrder } from "@/lib/riderOrdersApi";
@@ -32,7 +33,7 @@ const BRAND_LOGO = require("@/assets/branding/sagana-wordform-logo.png");
 function formatDate(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleDateString("en-US", {
+    return d.toLocaleDateString(dateLocale(), {
       year: "numeric",
       month: "long",
       day: "numeric",

@@ -29,6 +29,7 @@ import { scale } from "@/constants/DesignSystem";
 import { fontFamily } from "@/constants/FontTheme";
 import { IconTheme, MaterialIcons } from "@/constants/IconTheme";
 import { useColors } from "@/hooks/useColors";
+import { dateLocale } from "@/lib/dateLocale";
 import { useT, type TextKey } from "@/lib/i18n";
 import { ordersEmptyState } from "@/lib/riderEmptyStates";
 import { getRiderOrders } from "@/lib/riderOrdersApi";
@@ -78,7 +79,7 @@ function mapStatusToTab(
 function formatDate(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleDateString("en-US", {
+    return d.toLocaleDateString(dateLocale(), {
       year: "numeric",
       month: "long",
       day: "numeric",

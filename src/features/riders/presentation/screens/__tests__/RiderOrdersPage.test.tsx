@@ -30,6 +30,10 @@ jest.mock("@/lib/riderOrdersApi", () => ({
 }));
 
 import RiderOrdersPage from "../RiderOrdersPage";
+import { setLanguage } from "@/lib/i18n";
+
+// The app starts in Tagalog; these tests read the English text.
+setLanguage("en");
 
 const order = (status: string) => ({
   orderId: 7,

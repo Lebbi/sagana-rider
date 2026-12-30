@@ -92,6 +92,10 @@ jest.mock("@/lib/riderSettingsApi", () => ({
 
 import HomeScreen, { ORDER_POLL_MS } from "../index";
 import { PermissionBanner } from "@/features/riders/presentation/components/PermissionBanner";
+import { setLanguage } from "@/lib/i18n";
+
+// The app starts in Tagalog; these tests read the English text.
+setLanguage("en");
 
 const flush = () =>
   act(async () => {

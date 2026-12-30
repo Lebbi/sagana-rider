@@ -2,6 +2,10 @@ import { describe, expect, it, jest } from "@jest/globals";
 import Toast from "react-native-toast-message";
 
 import { handleApiError } from "../errorHandler";
+import { setLanguage } from "@/lib/i18n";
+
+// The app starts in Tagalog; these tests read the English text.
+setLanguage("en");
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
