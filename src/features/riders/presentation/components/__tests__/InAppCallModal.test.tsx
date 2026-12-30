@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { setLanguage } from "@/lib/i18n";
 import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
@@ -43,7 +44,6 @@ jest.mock("@/lib/voiceCall", () => ({
 }));
 
 import InAppCallModal from "../InAppCallModal";
-import { setLanguage } from "@/lib/i18n";
 
 // The app starts in Tagalog; these tests read the English text.
 setLanguage("en");

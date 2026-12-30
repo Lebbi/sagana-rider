@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { setLanguage } from "@/lib/i18n";
 import React from "react";
 import { AppState, Text, TextInput } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -45,7 +46,6 @@ jest.mock("@/lib/riderChatApi", () => ({
 }));
 
 import DeliveryChatPage from "../DeliveryChatPage";
-import { setLanguage } from "@/lib/i18n";
 
 // The app starts in Tagalog; these tests read the English text.
 setLanguage("en");
