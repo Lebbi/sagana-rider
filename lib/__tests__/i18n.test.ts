@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { en } from "../i18n/en";
 import { tl } from "../i18n/tl";
-import { getLanguage, loadLanguage, setLanguage, t, type TextKey } from "../i18n";
+import { getLanguage, LANGUAGES, loadLanguage, setLanguage, t, type TextKey } from "../i18n";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -51,16 +51,27 @@ describe("language choice", () => {
     expect(getLanguage()).toBe("tl");
   });
 
-  it("loads a saved Kapampangan choice as English", async () => {
-    await AsyncStorage.setItem("sagana.language", "pam");
-    await loadLanguage();
-    expect(getLanguage()).toBe("en");
+  // Each case loads the file fresh, as an app start does, so nothing set by another test counts.
+  it.each([
+    ["nothing", null, "tl"],
+    ["English", "en", "en"],
+    ["Tagalog", "tl", "tl"],
+    ["Kapampangan, which we no longer have", "pam", "tl"],
+    ["an unknown value", "fr", "tl"],
+  ])("starts right with %s saved", async (_name, saved, expected) => {
+    jest.resetModules();
+    const storage: typeof AsyncStorage =
+      require("@react-native-async-storage/async-storage");
+    await storage.clear();
+    if (saved) await storage.setItem("sagana.language", saved);
+    const fresh: typeof import("../i18n") = require("../i18n");
+    expect(fresh.getLanguage()).toBe("tl");
+    await fresh.loadLanguage();
+    expect(fresh.getLanguage()).toBe(expected);
   });
 
-  it("ignores an unknown saved value", async () => {
-    await AsyncStorage.setItem("sagana.language", "fr");
-    await loadLanguage();
-    expect(getLanguage()).toBe("en");
+  it("lists Tagalog first", () => {
+    expect(LANGUAGES.map(({ id }) => id)).toEqual(["tl", "en"]);
   });
 });
 

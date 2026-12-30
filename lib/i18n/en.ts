@@ -396,6 +396,7 @@ export const en = {
   "login.password": "Password",
   "login.hidePassword": "Hide password",
   "login.showPassword": "Show password",
+  "login.switchLanguage": "Change the language to {language}",
   "login.logIn": "Log in",
   "login.apply": "Not a rider yet? Apply here.",
   "login.forgotPassword": "Forgot password?",

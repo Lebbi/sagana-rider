@@ -33,6 +33,7 @@ import {
   LoginText,
   LoginTextInput,
 } from "@/components/auth/BuyerAuthUi";
+import { LanguageLink } from "@/components/auth/LanguageLink";
 import { SaganaPressable } from "@/components/ui/SaganaPressable";
 import { BrandAssets } from "@/constants/BrandAssets";
 import { buyerLoginDesign as d, manrope } from "@/constants/buyerLoginDesign";
@@ -176,6 +177,7 @@ export default function RiderLoginScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            <LanguageLink style={styles.languageLink} />
             <View style={styles.hero}>
               <View style={styles.logoCircle}>
                 <SaganaImage
@@ -313,6 +315,13 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 12,
     justifyContent: "center",
+  },
+  // In the corner beside the logo, so it takes no height from the form.
+  languageLink: {
+    position: "absolute",
+    top: 0,
+    right: 16,
+    zIndex: 1,
   },
   hero: {
     alignItems: "center",

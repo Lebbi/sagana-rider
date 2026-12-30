@@ -398,6 +398,7 @@ export const tl: Translation = {
   "login.password": "Password",
   "login.hidePassword": "Itago ang password",
   "login.showPassword": "Ipakita ang password",
+  "login.switchLanguage": "Gawing {language} ang wika",
   "login.logIn": "Mag-log in",
   "login.apply": "Hindi pa rider? Mag-apply dito.",
   "login.forgotPassword": "Nakalimutan ang password?",

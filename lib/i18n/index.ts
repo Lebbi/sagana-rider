@@ -9,14 +9,15 @@ export type TextKey = keyof typeof en;
 export type Translation = Partial<Record<TextKey, string>>;
 
 export const LANGUAGES: readonly { id: Language; label: string }[] = [
-  { id: "en", label: "English" },
   { id: "tl", label: "Tagalog" },
+  { id: "en", label: "English" },
 ];
 
 const dictionaries: Record<Language, Translation> = { en, tl };
 const STORAGE_KEY = "sagana.language";
 
-let current: Language = "en";
+// Tagalog unless the user picked English; a saved value we no longer know (such as "pam") keeps it too (APP-159).
+let current: Language = "tl";
 const listeners = new Set<() => void>();
 
 const isLanguage = (value: unknown): value is Language =>

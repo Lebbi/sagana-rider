@@ -31,6 +31,7 @@ import {
   LoginText,
   LoginTextInput,
 } from "@/components/auth/BuyerAuthUi";
+import { LanguageLink } from "@/components/auth/LanguageLink";
 import { SaganaPressable } from "@/components/ui/SaganaPressable";
 import { buyerLoginDesign as d, manrope } from "@/constants/buyerLoginDesign";
 import { useFormKeyboard } from "@/hooks/useFormKeyboard";
@@ -290,6 +291,7 @@ export default function RiderRegisterScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            <LanguageLink style={styles.languageLink} />
             <View style={styles.hero}>
               <LoginText style={styles.title}>{t("register.title")}</LoginText>
               <LoginText style={styles.subtitle}>
@@ -630,6 +632,12 @@ const styles = StyleSheet.create({
   backButton: {
     flex: 0,
     marginBottom: 14,
+  },
+  // A row of its own: the title below is too wide to share one with it.
+  languageLink: {
+    alignSelf: "flex-end",
+    marginTop: -20,
+    marginRight: -8,
   },
   hero: {
     alignItems: "center",
