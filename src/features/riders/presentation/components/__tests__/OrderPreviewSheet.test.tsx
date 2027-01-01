@@ -10,8 +10,8 @@ import { setLanguage } from "@/lib/i18n";
 // The app starts in Tagalog; these tests read the English text.
 setLanguage("en");
 
-jest.mock("@/features/riders/presentation/components/NativeMapView", () => ({ __esModule: true, default: () => null }));
-jest.mock("@/features/riders/presentation/components/MapboxAttribution", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/features/riders/presentation/components/NativeMapView", () => ({ __esModule: true, default: "RiderMap" }));
+jest.mock("@/features/riders/presentation/components/MapboxAttribution", () => ({ __esModule: true, default: "MapboxCredit" }));
 
 jest.mock("@react-native-async-storage/async-storage", () => ({
   getItem: () => Promise.resolve(null),
@@ -59,6 +59,23 @@ it("keeps room for the map and keeps Accept in reach when the text is large (RID
   let panel: ReactTestInstance | null = scrolls[0].parent;
   while (panel && !StyleSheet.flatten(panel.props.style)?.maxHeight) panel = panel.parent;
   expect(StyleSheet.flatten(panel?.props.style)).toMatchObject({ maxHeight: "70%" });
+  await act(async () => tree.unmount());
+}, 20000);
+
+it("tells the map how much the credit covers, also when large text makes it taller (RID-77)", async () => {
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(
+      <OrderPreviewSheet order={order} riderLocation={null} accepting={false} onAccept={() => {}} onClose={() => {}} />,
+    );
+  });
+  const ofType = (name: string) => tree.root.find((n) => (n.type as unknown) === name);
+  let box = ofType("MapboxCredit").parent;
+  while (box && !box.props.onLayout) box = box.parent;
+  await act(async () => box?.props.onLayout({ nativeEvent: { layout: { height: 60 } } }));
+  // 24 dp below the credit, the credit itself, and a 6 dp gap.
+  expect(StyleSheet.flatten(box?.props.style)).toMatchObject({ bottom: 24 });
+  expect(ofType("RiderMap").props.coveredBottom).toBe(90);
   await act(async () => tree.unmount());
 }, 20000);
 

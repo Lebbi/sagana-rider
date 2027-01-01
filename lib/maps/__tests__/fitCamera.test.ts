@@ -26,4 +26,27 @@ describe("fitCamera (RID-76)", () => {
     expect(short).toBeGreaterThan(12);
     expect(short).toBeLessThan(home);
   });
+
+  // The order preview on a 360x640 phone: a 192 dp map whose lower 74 dp hold the Mapbox credit.
+  it.each([
+    ["north", 0.1, 0],
+    ["south", -0.1, 0],
+    ["east", 0, 0.1],
+    ["west", 0, -0.1],
+    ["right here", 0, 0],
+  ])("keeps the whole farm circle above what covers the lower edge, farm to the %s (RID-77)", (_way, dLat, dLng) => {
+    const size = { width: 360, height: 192 };
+    const rider = { latitude: farm.latitude - dLat, longitude: farm.longitude - dLng };
+    const r = 800 / 111_000;
+    const circle = [-r, r].map((d) => ({ latitude: farm.latitude + d, longitude: farm.longitude + d }));
+    const { center, zoom } = fitCamera([farm, ...circle, rider], size, { x: 40, y: 80, bottom: 74 });
+
+    const world = 256 * 2 ** zoom;
+    const mercator = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
+    const y = (lat: number) => size.height / 2 + (mercator(center.latitude) - mercator(lat)) * world;
+    for (const point of [...circle, rider]) {
+      expect(y(point.latitude)).toBeLessThanOrEqual(size.height - 74 + 0.01);
+      expect(y(point.latitude)).toBeGreaterThanOrEqual(48 - 0.01);
+    }
+  });
 });
