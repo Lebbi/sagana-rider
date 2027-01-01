@@ -29,7 +29,6 @@ import {
   SHEET_DEFAULT_OFFSET,
   SHEET_EXPANDED_OFFSET,
   getSheetStops,
-  offsetShowing,
 } from "@/features/riders/presentation/utils/sheetStops";
 import { CashToCollectCard } from "@/features/riders/presentation/components/CashToCollectCard";
 import InAppCallModal from "@/features/riders/presentation/components/InAppCallModal";
@@ -452,18 +451,19 @@ export default function ActiveDeliveryPage() {
   const expandedOffsetRef = useRef(expandedOffset);
   expandedOffsetRef.current = expandedOffset;
   // Lowest stop: the sheet top sits so only the handle, the checklist or cash, and the action buttons show.
-  const peekOffset = offsetShowing(sheetHeight, peekHeight + actionsHeight, expandedOffset);
-  const peekOffsetRef = useRef(peekOffset);
-  // Middle stop: higher on a short screen, so nothing ends up behind the action buttons (RID-79).
-  const defaultOffset = Math.min(
-    SHEET_DEFAULT_OFFSET,
-    offsetShowing(sheetHeight, fullHeight + actionsHeight, expandedOffset),
+  const peekOffset = Math.max(
+    expandedOffset + MIN_STOP_GAP,
+    sheetHeight - peekHeight - actionsHeight,
   );
-  const defaultOffsetRef = useRef(defaultOffset);
-  defaultOffsetRef.current = defaultOffset;
+  const peekOffsetRef = useRef(peekOffset);
+  // On a short screen the middle stop would leave the checklist behind the action buttons: open fully instead (RID-79).
+  const defaultFits = sheetHeight - fullHeight - actionsHeight >= SHEET_DEFAULT_OFFSET;
+  const defaultFitsRef = useRef(defaultFits);
+  defaultFitsRef.current = defaultFits;
+  const defaultOffset = defaultFits ? SHEET_DEFAULT_OFFSET : expandedOffset;
   // A longer list scrolls instead of running behind the action buttons.
   const contentMaxHeight = sheetHeight
-    ? Math.max(0, sheetHeight - actionsHeight - expandedOffset - MIN_STOP_GAP)
+    ? Math.max(0, sheetHeight - actionsHeight - expandedOffset - (isSheetLowered ? MIN_STOP_GAP : 0))
     : undefined;
   const contentScrolls =
     contentMaxHeight !== undefined && (isSheetLowered ? peekHeight : fullHeight) >= Math.floor(contentMaxHeight);
@@ -488,7 +488,7 @@ export default function ActiveDeliveryPage() {
   }, [loadedOrderId]);
 
   // While following, keep the rider's arrow in the lower part of the map that the banner and sheet leave open (RID-43).
-  const sheetTop = (isSheetLowered ? peekOffset : defaultOffset) - insets.top;
+  const sheetTop = (isSheetLowered ? peekOffset : SHEET_DEFAULT_OFFSET) - insets.top;
   const followPadding = useMemo(() => {
     if (!mapHeight || sheetTop <= bannerBottom) return undefined;
     const target = bannerBottom + 0.65 * (sheetTop - bannerBottom);
@@ -618,7 +618,7 @@ export default function ActiveDeliveryPage() {
           );
         },
         onPanResponderRelease: (_, gesture) => {
-          const stops = getSheetStops(peekOffsetRef.current, expandedOffsetRef.current, defaultOffsetRef.current);
+          const stops = getSheetStops(peekOffsetRef.current, expandedOffsetRef.current, defaultFitsRef.current);
           const current = dragStartYRef.current + gesture.dy;
           const nearest = stops.reduce((a, b) =>
             Math.abs(b - current) < Math.abs(a - current) ? b : a,
@@ -639,7 +639,7 @@ export default function ActiveDeliveryPage() {
                 : nearest;
 
           setSheetStop(
-            target === peekOffsetRef.current ? "peek" : target === defaultOffsetRef.current ? "default" : "expanded",
+            target === peekOffsetRef.current ? "peek" : target === SHEET_DEFAULT_OFFSET ? "default" : "expanded",
           );
           animateSheetTo(target);
         },
@@ -1148,7 +1148,7 @@ export default function ActiveDeliveryPage() {
             <View style={styles.sheetHandle} />
           </View>
 
-          <ScrollView scrollEnabled={contentScrolls}>
+          <ScrollView scrollEnabled={contentScrolls} persistentScrollbar>
           {isSheetLowered ? (
             <View style={styles.sheetBody}>
               {isPhaseOne ? (

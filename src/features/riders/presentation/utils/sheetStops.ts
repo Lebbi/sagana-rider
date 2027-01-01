@@ -3,24 +3,17 @@ export const SHEET_DEFAULT_OFFSET = 380;
 export const MIN_STOP_GAP = 24;
 
 /**
- * Sheet top that leaves `visibleHeight` (content plus the fixed action buttons) on screen,
- * but never closer than one gap to fully open; past that the content scrolls (RID-79).
- */
-export function offsetShowing(sheetHeight: number, visibleHeight: number, expandedOffset: number): number {
-  return Math.max(expandedOffset + MIN_STOP_GAP, sheetHeight - visibleHeight);
-}
-
-/**
  * Snap stops for the delivery sheet, top to bottom. The default stop is dropped
  * when peek sits on or above it (short screen, long item list), so peek never
- * hides it and the two stops never coincide.
+ * hides it and the two stops never coincide. It is also dropped when the content doesn't
+ * fit below it, as on a 640 dp phone (RID-79).
  */
 export function getSheetStops(
   peekOffset: number,
   expandedOffset = SHEET_EXPANDED_OFFSET,
-  defaultOffset = SHEET_DEFAULT_OFFSET,
+  defaultFits = true,
 ): number[] {
-  return peekOffset - defaultOffset > MIN_STOP_GAP
-    ? [expandedOffset, defaultOffset, peekOffset]
+  return defaultFits && peekOffset - SHEET_DEFAULT_OFFSET > MIN_STOP_GAP
+    ? [expandedOffset, SHEET_DEFAULT_OFFSET, peekOffset]
     : [expandedOffset, peekOffset];
 }
