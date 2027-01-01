@@ -75,7 +75,7 @@ it("tells the map how much the credit covers, also when large text makes it tall
   await act(async () => box?.props.onLayout({ nativeEvent: { layout: { height: 60 } } }));
   // 24 dp below the credit, the credit itself, and a 6 dp gap.
   expect(StyleSheet.flatten(box?.props.style)).toMatchObject({ bottom: 24 });
-  expect(ofType("RiderMap").props.coveredBottom).toBe(90);
+  expect(ofType("RiderMap").props).toMatchObject({ coveredBottom: 90, sideRoom: 84 });
   await act(async () => tree.unmount());
 }, 20000);
 

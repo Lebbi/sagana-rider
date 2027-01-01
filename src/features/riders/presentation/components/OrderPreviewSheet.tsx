@@ -29,6 +29,8 @@ const MUTED = "#6B6B6B";
 // Above the Leaflet tile credit line that phones without Google services show bottom right.
 const CREDIT_BOTTOM = 24;
 const CREDIT_HEIGHT_GUESS = 44;
+// The close button ends at 60 dp and the rider marker is 22 dp to each side of its point.
+const CLOSE_BUTTON_ROOM = 84;
 
 function addressLine(a: PreciseAddress): string {
   const text = [a.street, a.barangay, a.city].filter(Boolean).join(", ") || t("common.addressPending");
@@ -147,6 +149,7 @@ export default function OrderPreviewSheet({
             destinationType="area"
             isDarkMode={isDarkMode}
             coveredBottom={CREDIT_BOTTOM + creditHeight + 6}
+            sideRoom={CLOSE_BUTTON_ROOM}
           />
           <View style={styles.mapCredit} onLayout={(e) => setCreditHeight(Math.round(e.nativeEvent.layout.height))}>
             <MapboxAttribution />

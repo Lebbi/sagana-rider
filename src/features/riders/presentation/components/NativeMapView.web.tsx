@@ -23,6 +23,7 @@ interface NativeMapViewProps {
   isDarkMode: boolean;
   onMapReady?: () => void;
   coveredBottom?: number;
+  sideRoom?: number;
 }
 
 export default function NativeMapViewWeb({
