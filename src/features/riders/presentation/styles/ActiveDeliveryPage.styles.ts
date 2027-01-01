@@ -173,7 +173,14 @@ export const styles = StyleSheet.create({
   },
   sheetBody: {
     paddingHorizontal: 24,
-    paddingBottom: 120,
+  },
+  sheetActions: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 24,
+    backgroundColor: "#ffffff",
   },
   badgeWrap: {
     alignSelf: "flex-start",
