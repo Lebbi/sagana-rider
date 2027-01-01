@@ -459,7 +459,9 @@ export default function ActiveDeliveryPage() {
   // On a short screen the middle stop would leave the checklist behind the action buttons: open fully instead (RID-79).
   const defaultFits = sheetHeight - fullHeight - actionsHeight >= SHEET_DEFAULT_OFFSET;
   const defaultFitsRef = useRef(defaultFits);
-  defaultFitsRef.current = defaultFits;
+  useEffect(() => {
+    defaultFitsRef.current = defaultFits;
+  }, [defaultFits]);
   const defaultOffset = defaultFits ? SHEET_DEFAULT_OFFSET : expandedOffset;
   // A longer list scrolls instead of running behind the action buttons.
   const contentMaxHeight = sheetHeight
