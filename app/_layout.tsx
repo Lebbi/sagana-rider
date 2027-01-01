@@ -17,6 +17,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import "react-native-reanimated";
 
 import { defaultInputStyle, defaultTextStyle } from "@/constants/FontTheme";
+import { UpdateGate } from "@/components/app/UpdateGate";
 import { PushNotifications } from "@/components/PushNotifications";
 import { RiderOutboxSync } from "@/components/RiderOutboxSync";
 import { saganaToastConfig } from "@/components/ui/saganaToastConfig";
@@ -104,6 +105,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }} />
           <PushNotifications />
           <RiderOutboxSync />
+          <UpdateGate />
           {/* Toast host — required for handleApiSuccess/handleApiError to
               render. Without this, all toasts are silently invisible. */}
           <Toast config={saganaToastConfig} />
