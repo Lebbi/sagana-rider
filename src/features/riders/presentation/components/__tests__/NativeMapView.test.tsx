@@ -201,6 +201,20 @@ describe("NativeMapView on a phone", () => {
     expect(mockAnimateCamera).toHaveBeenLastCalledWith({ center: moved, zoom: 17, heading: 0, pitch: 0 }, { duration: 500 });
   });
 
+  it("moves the fitted points up when something covers the map's lower edge (RID-77)", () => {
+    mockMapsKey = "key";
+    mockAnimateCamera.mockClear();
+    const map = renderMap({ riderLocation: rider });
+    map.layout(360, 192);
+    map.mapReady();
+    map.rerender({ riderLocation: rider, coveredBottom: 74 });
+    const [free, covered] = mockAnimateCamera.mock.calls.map(
+      ([camera]) => camera as { center: { latitude: number }; zoom: number },
+    );
+    expect(covered.center.latitude).toBeLessThan(free.center.latitude);
+    expect(covered.zoom).toBeLessThan(free.zoom);
+  });
+
   it("waits for the map to be ready when the size comes first (RID-76)", () => {
     mockMapsKey = "key";
     mockAnimateCamera.mockClear();

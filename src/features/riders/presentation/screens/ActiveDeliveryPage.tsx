@@ -15,6 +15,7 @@ import {
     Modal,
     PanResponder,
     Pressable,
+    ScrollView,
     Text,
     useColorScheme,
     useWindowDimensions,
@@ -68,7 +69,8 @@ function showSavedOfflineToast() {
 
 const DRAG_DISMISS_THRESHOLD = 64;
 const VOICE_MUTED_KEY = "sagana.voiceMuted";
-const PEEK_HEIGHT_GUESS = 260;
+const PEEK_HEIGHT_GUESS = 112;
+const ACTIONS_HEIGHT_GUESS = 148;
 // Mapbox credit height (about 44) plus a gap above the sheet.
 const CREDIT_LIFT = 52;
 // One row of 70 dp map buttons and a margin; a row keeps them above the sheet on small phones.
@@ -423,9 +425,12 @@ export default function ActiveDeliveryPage() {
   const translateY = useRef(new Animated.Value(SHEET_DEFAULT_OFFSET)).current;
   const dragStartYRef = useRef(SHEET_DEFAULT_OFFSET);
 
-  const [isSheetLowered, setIsSheetLowered] = useState(false);
+  const [sheetStop, setSheetStop] = useState<"expanded" | "default" | "peek">("default");
+  const isSheetLowered = sheetStop === "peek";
   const [sheetHeight, setSheetHeight] = useState(0);
   const [peekHeight, setPeekHeight] = useState(PEEK_HEIGHT_GUESS);
+  const [fullHeight, setFullHeight] = useState(0);
+  const [actionsHeight, setActionsHeight] = useState(ACTIONS_HEIGHT_GUESS);
 
   const animateSheetTo = useCallback(
     (toValue: number) =>
@@ -438,7 +443,6 @@ export default function ActiveDeliveryPage() {
     [translateY],
   );
 
-  // Lowest stop: the sheet top sits so only the handle + checklist/photo show.
   const insets = useSafeAreaInsets();
   // Stacked, the two delivery buttons would push the sheet over the map buttons here (RID-64).
   const isShortScreen = useWindowDimensions().height < SHORT_SCREEN_HEIGHT;
@@ -446,11 +450,25 @@ export default function ActiveDeliveryPage() {
   const expandedOffset = Math.max(SHEET_EXPANDED_OFFSET, insets.top + topBarHeight + 6);
   const expandedOffsetRef = useRef(expandedOffset);
   expandedOffsetRef.current = expandedOffset;
+  // Lowest stop: the sheet top sits so only the handle, the checklist or cash, and the action buttons show.
   const peekOffset = Math.max(
     expandedOffset + MIN_STOP_GAP,
-    sheetHeight - peekHeight,
+    sheetHeight - peekHeight - actionsHeight,
   );
   const peekOffsetRef = useRef(peekOffset);
+  // On a short screen the middle stop would leave the checklist behind the action buttons: open fully instead (RID-79).
+  const defaultFits = sheetHeight - fullHeight - actionsHeight >= SHEET_DEFAULT_OFFSET;
+  const defaultFitsRef = useRef(defaultFits);
+  useEffect(() => {
+    defaultFitsRef.current = defaultFits;
+  }, [defaultFits]);
+  const defaultOffset = defaultFits ? SHEET_DEFAULT_OFFSET : expandedOffset;
+  // A longer list scrolls instead of running behind the action buttons.
+  const contentMaxHeight = sheetHeight
+    ? Math.max(0, sheetHeight - actionsHeight - expandedOffset - (isSheetLowered ? MIN_STOP_GAP : 0))
+    : undefined;
+  const contentScrolls =
+    contentMaxHeight !== undefined && (isSheetLowered ? peekHeight : fullHeight) >= Math.floor(contentMaxHeight);
   // The turn banner sits under the top bar, whatever height its text needs; no banner without a map pin.
   const turnCardTop = topBarHeight + 8;
   const hasTurnCard = !!order && !(activePhase === 1 ? order.pickup : order.delivery).address.coordinatesMissing;
@@ -460,16 +478,16 @@ export default function ActiveDeliveryPage() {
   const creditMinTop = insets.top + controlsTop + MAP_CONTROLS_HEIGHT;
   peekOffsetRef.current = peekOffset;
 
+  const stopOffset = { expanded: expandedOffset, default: defaultOffset, peek: peekOffset }[sheetStop];
   useEffect(() => {
-    if (isSheetLowered && sheetHeight > 0) animateSheetTo(peekOffset);
-  }, [isSheetLowered, sheetHeight, peekOffset, animateSheetTo]);
+    if (sheetHeight > 0) animateSheetTo(stopOffset);
+  }, [sheetHeight, stopOffset, animateSheetTo]);
 
   // A newly loaded order opens in navigation mode: sheet at peek, map full screen, heading-up.
   useEffect(() => {
-    setIsSheetLowered(!!loadedOrderId);
+    setSheetStop(loadedOrderId ? "peek" : "default");
     if (loadedOrderId) setCamera("heading-up");
-    else animateSheetTo(SHEET_DEFAULT_OFFSET);
-  }, [loadedOrderId, animateSheetTo]);
+  }, [loadedOrderId]);
 
   // While following, keep the rider's arrow in the lower part of the map that the banner and sheet leave open (RID-43).
   const sheetTop = (isSheetLowered ? peekOffset : SHEET_DEFAULT_OFFSET) - insets.top;
@@ -483,7 +501,7 @@ export default function ActiveDeliveryPage() {
   }, [mapHeight, sheetTop, bannerBottom]);
 
   const handleMapPress = useCallback(() => {
-    setIsSheetLowered(true);
+    setSheetStop("peek");
     animateSheetTo(peekOffsetRef.current);
   }, [animateSheetTo]);
 
@@ -602,7 +620,7 @@ export default function ActiveDeliveryPage() {
           );
         },
         onPanResponderRelease: (_, gesture) => {
-          const stops = getSheetStops(peekOffsetRef.current, expandedOffsetRef.current);
+          const stops = getSheetStops(peekOffsetRef.current, expandedOffsetRef.current, defaultFitsRef.current);
           const current = dragStartYRef.current + gesture.dy;
           const nearest = stops.reduce((a, b) =>
             Math.abs(b - current) < Math.abs(a - current) ? b : a,
@@ -622,7 +640,9 @@ export default function ActiveDeliveryPage() {
                 ? stops[Math.max(0, fromIdx - 1)]
                 : nearest;
 
-          setIsSheetLowered(target === peekOffsetRef.current);
+          setSheetStop(
+            target === peekOffsetRef.current ? "peek" : target === SHEET_DEFAULT_OFFSET ? "default" : "expanded",
+          );
           animateSheetTo(target);
         },
       }),
@@ -1116,39 +1136,29 @@ export default function ActiveDeliveryPage() {
             },
           ]}
           onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
-          {...panResponder.panHandlers}
+          // A list that scrolls keeps its own drags; the handle and the action buttons still move the sheet.
+          {...(contentScrolls ? null : panResponder.panHandlers)}
         >
           <View
-            onLayout={(e) => {
-              if (isSheetLowered) setPeekHeight(e.nativeEvent.layout.height);
-            }}
+            // A new view per layout, so each one reports its height even when the two are equal.
+            key={isSheetLowered ? "peek" : "full"}
+            testID="sheet-content"
+            style={{ maxHeight: contentMaxHeight }}
+            onLayout={(e) => (isSheetLowered ? setPeekHeight : setFullHeight)(e.nativeEvent.layout.height)}
           >
-          <View style={styles.sheetHandleArea}>
+          <View style={styles.sheetHandleArea} {...panResponder.panHandlers}>
             <View style={styles.sheetHandle} />
           </View>
 
+          <ScrollView scrollEnabled={contentScrolls} persistentScrollbar>
           {isSheetLowered ? (
-            <View style={[styles.sheetBody, { paddingBottom: 16 + insets.bottom }]}>
+            <View style={styles.sheetBody}>
               {isPhaseOne ? (
-                <>
-                  {itemsChecklist}
-                  {pickupPhotoButton}
-                </>
+                itemsChecklist
               ) : (
                 <>
                   {buyerPending && <BuyerPendingNote />}
                   <CashToCollectCard order={order} />
-                  {isShortScreen ? (
-                    <View style={styles.peekButtonRow}>
-                      <View style={styles.peekButton}>{deliveryPhotoButton}</View>
-                      <View style={styles.peekButton}>{markDeliveredButton}</View>
-                    </View>
-                  ) : (
-                    <>
-                      {deliveryPhotoButton}
-                      {markDeliveredButton}
-                    </>
-                  )}
                 </>
               )}
             </View>
@@ -1223,8 +1233,6 @@ export default function ActiveDeliveryPage() {
 
               {itemsChecklist}
 
-              {pickupPhotoButton}
-
               {pickupPhoto && (
                 <View>
                   <SaganaImage
@@ -1296,9 +1304,6 @@ export default function ActiveDeliveryPage() {
                   {order.delivery.noteToRider}
                 </Text>
               ) : null}
-
-              {/* The thumbnails below replace it, so Mark as Delivered stays on a small screen. */}
-              {deliveryPhotos.length === 0 && deliveryPhotoButton}
 
               {deliveryPhotos.length > 0 && (
                 <>
@@ -1378,14 +1383,35 @@ export default function ActiveDeliveryPage() {
                   {t("delivery.deliveryPhotoHint")}
                 </Text>
               )}
-
-              {markDeliveredButton}
             </View>
           )}
           </>
           )}
+          </ScrollView>
           </View>
         </Animated.View>
+
+        {/* The next step stays above the phone's bar wherever the sheet is (RID-79). */}
+        <View
+          testID="sheet-actions"
+          style={[styles.sheetActions, { paddingBottom: 16 + insets.bottom }]}
+          onLayout={(e) => setActionsHeight(e.nativeEvent.layout.height)}
+          {...panResponder.panHandlers}
+        >
+          {isPhaseOne ? (
+            pickupPhotoButton
+          ) : isShortScreen ? (
+            <View style={styles.peekButtonRow}>
+              <View style={styles.peekButton}>{deliveryPhotoButton}</View>
+              <View style={styles.peekButton}>{markDeliveredButton}</View>
+            </View>
+          ) : (
+            <>
+              {deliveryPhotoButton}
+              {markDeliveredButton}
+            </>
+          )}
+        </View>
       </SafeAreaView>
 
       <Modal

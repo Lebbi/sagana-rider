@@ -22,6 +22,8 @@ interface NativeMapViewProps {
   center?: GeoPoint;
   isDarkMode: boolean;
   onMapReady?: () => void;
+  coveredBottom?: number;
+  sideRoom?: number;
 }
 
 export default function NativeMapViewWeb({

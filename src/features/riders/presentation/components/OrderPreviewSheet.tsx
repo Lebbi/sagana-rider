@@ -26,6 +26,11 @@ const PICKUP = "#396B5C";
 const DELIVERY = "#E53935";
 const INK = "#141414";
 const MUTED = "#6B6B6B";
+// Above the Leaflet tile credit line that phones without Google services show bottom right.
+const CREDIT_BOTTOM = 24;
+const CREDIT_HEIGHT_GUESS = 44;
+// The close button ends at 60 dp and the rider marker is 22 dp to each side of its point.
+const CLOSE_BUTTON_ROOM = 84;
 
 function addressLine(a: PreciseAddress): string {
   const text = [a.street, a.barangay, a.city].filter(Boolean).join(", ") || t("common.addressPending");
@@ -126,6 +131,9 @@ export default function OrderPreviewSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeKey]);
 
+  // The credit's links grow with the text size.
+  const [creditHeight, setCreditHeight] = useState(CREDIT_HEIGHT_GUESS);
+
   const sheetDrag = useSheetDrag(onClose, { canDismiss: !accepting });
   // Keep animationType fixed: a change rebuilds Android's dialog and the map stops drawing (RID-77).
   // Android's "Remove animations" setting already stops the slide.
@@ -140,8 +148,12 @@ export default function OrderPreviewSheet({
             destination={pickup}
             destinationType="area"
             isDarkMode={isDarkMode}
+            coveredBottom={CREDIT_BOTTOM + creditHeight + 6}
+            sideRoom={CLOSE_BUTTON_ROOM}
           />
-          <MapboxAttribution style={styles.mapCredit} />
+          <View style={styles.mapCredit} onLayout={(e) => setCreditHeight(Math.round(e.nativeEvent.layout.height))}>
+            <MapboxAttribution />
+          </View>
           {routeState === "unavailable" && (
             <View style={[styles.mapNote, { top: insets.top + 64 }]}>
               <Text style={styles.mapNoteText}>
@@ -222,8 +234,7 @@ export default function OrderPreviewSheet({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FFFFFF" },
   map: { flex: 1 },
-  // Above the Leaflet tile credit line that phones without Google services show bottom right.
-  mapCredit: { position: "absolute", right: 8, bottom: 24 },
+  mapCredit: { position: "absolute", right: 8, bottom: CREDIT_BOTTOM },
   closeButton: {
     position: "absolute",
     left: 16,

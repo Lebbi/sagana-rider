@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import { setLanguage } from "@/lib/i18n";
 import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
 type Server = { status: string };
 let mockServer: Server;
@@ -33,7 +33,7 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 48, left: 0 }),
 }));
 jest.mock("@/constants/IconTheme", () => ({
   IconTheme: new Proxy({}, { get: () => "x" }),
@@ -160,6 +160,24 @@ describe("buyer details after pickup (RID-71)", () => {
   afterEach(async () => {
     await act(async () => tree.unmount());
     jest.useRealTimers();
+  });
+
+  it("keeps the next step above the phone's bar, outside the part that moves and scrolls (RID-79)", async () => {
+    tree = await open();
+    const part = (id: string) => tree.root.findAll((n) => n.props.testID === id)[0];
+    const has = (id: string, label: string) => part(id).findAll((n) => n.props.accessibilityLabel === label).length > 0;
+    const bar = () => StyleSheet.flatten(part("sheet-actions").props.style);
+
+    expect(has("sheet-actions", "Take photo of produce at pickup")).toBe(true);
+    expect(has("sheet-content", "Take photo of produce at pickup")).toBe(false);
+    expect(bar()).toMatchObject({ position: "absolute", bottom: 0, paddingBottom: 64 });
+
+    await pickUp(tree);
+    await run(1200);
+    for (const label of ["Take photo of delivered package", "Mark order as delivered"]) {
+      expect(has("sheet-actions", label)).toBe(true);
+      expect(has("sheet-content", label)).toBe(false);
+    }
   });
 
   it("loads them right after an online pickup, without restarting GPS", async () => {

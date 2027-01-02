@@ -16,9 +16,7 @@ jest.mock("expo-image", () => ({ Image: () => null }));
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
-jest.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: ({ children }: { children: unknown }) => children,
-}));
+jest.mock("react-native-safe-area-context", () => ({ SafeAreaView: "SafeArea" }));
 jest.mock("@/hooks/useColors", () => ({ useColors: () => ({}) }));
 jest.mock("@/constants/IconTheme", () => ({
   IconTheme: new Proxy({}, { get: () => "x" }),
@@ -83,6 +81,12 @@ describe("order details (RID-60)", () => {
     await pressAccept(tree);
     expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/tabs/ActiveDeliveryPage", params: { orderId: "7" } });
     act(() => tree.unmount());
+  });
+
+  it("keeps Accept above the phone's bottom bar (RID-79)", async () => {
+    mockGetOrder.mockResolvedValue(order("searching"));
+    const tree = await open();
+    expect(tree.root.find((n) => (n.type as unknown) === "SafeArea").props.edges).toContain("bottom");
   });
 
   it("says when the buyer's details come while the rider goes to the farm (RID-71)", async () => {

@@ -16,4 +16,8 @@ describe("getSheetStops", () => {
     expect(getSheetStops(300)).toEqual([110, 300]);
     expect(getSheetStops(400)).toEqual([110, 400]);
   });
+
+  it("drops the default stop when the content doesn't fit below it (RID-79)", () => {
+    expect(getSheetStops(420, 136, false)).toEqual([136, 420]);
+  });
 });

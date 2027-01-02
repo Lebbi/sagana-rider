@@ -64,6 +64,10 @@ interface NativeMapViewProps {
   riderArrow?: { heading: number; beamDegrees: number };
   /** While following, map space hidden by overlays; the camera target sits in the middle of the rest. */
   followPadding?: { top: number; bottom: number };
+  /** Height along the map's lower edge that something covers; the fitted route and stops stay above it (RID-77). */
+  coveredBottom?: number;
+  /** Room left and right of the fitted route and stops. */
+  sideRoom?: number;
 }
 
 type MapStop = { point: GeoPoint; type: "pickup" | "delivery" };
@@ -134,6 +138,8 @@ export default function NativeMapView({
   onUserPan,
   riderArrow,
   followPadding,
+  coveredBottom,
+  sideRoom,
 }: NativeMapViewProps) {
   const mapCenter =
     (followRider ? riderLocation : null) ?? center ?? destination ?? DEFAULT_MAP_CENTER;
@@ -188,6 +194,8 @@ export default function NativeMapView({
       onUserPan={onUserPan}
       riderArrow={riderArrow}
       followPadding={followPadding}
+      coveredBottom={coveredBottom}
+      sideRoom={sideRoom}
     />
   );
 }
@@ -361,6 +369,8 @@ function NativeMap({
   onUserPan,
   riderArrow,
   followPadding,
+  coveredBottom,
+  sideRoom = 40,
 }: NativeMapViewProps) {
   const mapRef = useRef<MapView>(null);
   const colors = useColors();
@@ -407,10 +417,10 @@ function NativeMap({
     // With 2+ points, fit to show everything. Otherwise center on the resolved map center.
     moveTo(
       points.length >= 2
-        ? fitCamera(points, mapSize, { x: 40, y: 80 })
+        ? fitCamera(points, mapSize, { x: sideRoom, y: 80, bottom: coveredBottom })
         : fitCamera(cornersAround(mapCenter, 0.01), mapSize),
     );
-  }, [isLoading, mapSize, route, riderLocation, destination, destinationType, extraStops, mapCenter, followRider, heading, headingUp]);
+  }, [isLoading, mapSize, route, riderLocation, destination, destinationType, extraStops, mapCenter, followRider, heading, headingUp, coveredBottom, sideRoom]);
 
   const handleMapReady = useCallback(() => {
     setIsLoading(false);
