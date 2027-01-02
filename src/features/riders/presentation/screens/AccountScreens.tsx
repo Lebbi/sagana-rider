@@ -1,4 +1,4 @@
-// APP-118 Change password and APP-120 My reports for the Rider app. Routes in app/account/.
+// APP-118 Change password, APP-120 My reports and APP-125 Blocked people for the Rider app. Routes in app/account/.
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
 import {
@@ -16,12 +16,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { showSaganaToast } from "@/components/ui/saganaToastConfig";
 import { fontTheme } from "@/constants/FontTheme";
 import { IconTheme, MaterialIcons } from "@/constants/IconTheme";
 import { useUser } from "@/context/UserContext";
 import { useColors } from "@/hooks/useColors";
 import { changePassword, fieldErrors, isNotDeployed } from "@/lib/accountApi";
 import { useT, type TextKey } from "@/lib/i18n";
+import { failureText, listBlocked, unblock, type BlockedPerson } from "@/lib/reportBlockApi";
 import {
   canReplyToTicket,
   getTicket,
@@ -198,6 +200,79 @@ export function MyReportsScreen() {
             </View>
             <MaterialIcons name={IconTheme.chevronRight} size={18} color={colors.textMuted} />
           </Pressable>
+        )}
+      />
+    </Screen>
+  );
+}
+
+export function BlockedPeopleScreen() {
+  const colors = useColors();
+  const t = useT();
+  const [people, setPeople] = useState<BlockedPerson[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setPeople(await listBlocked());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const remove = async (person: BlockedPerson) => {
+    setBusyId(person.id);
+    try {
+      await unblock(person.id);
+      setPeople((list) => list?.filter((p) => p.id !== person.id) ?? null);
+      showSaganaToast({ type: "success", text1: t("safety.unblockedToast") });
+    } catch (e) {
+      showSaganaToast({ type: "error", text1: t(failureText(e, "safety.unblockFailed")) });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <Screen title={t("safety.blockedPeople")}>
+      <FlatList
+        data={people ?? []}
+        keyExtractor={(person) => String(person.id)}
+        contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          failed ? (
+            <Pressable onPress={() => void load()} accessibilityRole="button">
+              <Text style={[fontTheme.bodySmall, { color: colors.error }]}>{t("safety.blockedLoadFailed")}</Text>
+            </Pressable>
+          ) : people ? (
+            <Text style={[fontTheme.bodySmall, { color: colors.textMuted }]}>{t("safety.blockedEmpty")}</Text>
+          ) : (
+            <ActivityIndicator color={colors.success} />
+          )
+        }
+        renderItem={({ item }) => (
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
+            <Text style={[fontTheme.titleSmall, styles.flex, { color: colors.text }]} numberOfLines={2}>
+              {item.name}
+            </Text>
+            <Pressable
+              onPress={() => void remove(item)}
+              disabled={busyId !== null}
+              hitSlop={14}
+              accessibilityRole="button"
+              accessibilityLabel={t("safety.unblockName", { name: item.name })}
+              accessibilityState={{ disabled: busyId !== null, busy: busyId === item.id }}
+            >
+              <Text style={[fontTheme.button, { color: colors.success }]}>{t("safety.unblockShort")}</Text>
+            </Pressable>
+          </View>
         )}
       />
     </Screen>

@@ -87,4 +87,5 @@ export const styles = StyleSheet.create({
     color: "#7A7A7A",
     textAlign: "center",
   },
+  unblockLink: { color: "#087434", fontWeight: "700" },
 });

@@ -24,6 +24,10 @@ export interface DeliveryChat {
 
 export interface ChatMeta {
   readOnly: boolean;
+  /** Read-only because of a block, not because the delivery ended (APP-125). */
+  unavailable: boolean;
+  /** The rider's own block on this person. The chat can still be open: a delivery in progress. */
+  blockId: number | null;
 }
 
 export const isDeliveryChatWith = (value: unknown): value is DeliveryChatWith =>
@@ -86,7 +90,11 @@ export async function listMessages(
   const list: unknown[] = Array.isArray(data.data) ? data.data : [];
   return {
     messages: list.map(parseMessage),
-    meta: { readOnly: data.meta?.read_only === true },
+    meta: {
+      readOnly: data.meta?.read_only === true,
+      unavailable: data.meta?.closed_reason === "unavailable",
+      blockId: typeof data.meta?.block_id === "number" ? data.meta.block_id : null,
+    },
   };
 }
 

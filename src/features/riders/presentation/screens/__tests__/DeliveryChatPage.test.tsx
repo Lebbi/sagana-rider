@@ -4,6 +4,7 @@ import React from "react";
 import { AppState, Text, TextInput } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
+type Meta = { readOnly: boolean; unavailable?: boolean; blockId?: number | null };
 type Msg = { id: number; senderId: number; body: string; createdAt: string };
 const conflict = (error: string) => Object.assign(new Error("409"), { conflict: error });
 
@@ -11,7 +12,7 @@ const closed = () => Object.assign(new Error("403"), { closed: true });
 const CLOSED = "This chat is closed because you are no longer on this delivery.";
 
 const mockOpen = jest.fn<(...a: unknown[]) => Promise<unknown>>();
-const mockList = jest.fn<(...a: unknown[]) => Promise<{ messages: Msg[]; meta: { readOnly: boolean } }>>();
+const mockList = jest.fn<(...a: unknown[]) => Promise<{ messages: Msg[]; meta: Meta }>>();
 const mockSend = jest.fn<(...a: unknown[]) => Promise<Msg>>();
 let mockParams: Record<string, string> = {};
 
@@ -36,6 +37,7 @@ jest.mock("@/constants/IconTheme", () => ({
 }));
 jest.mock("@/components/ui/saganaToastConfig", () => ({ showSaganaToast: jest.fn() }));
 jest.mock("@/context/UserContext", () => ({ useUser: () => ({ user: { id: 7 } }) }));
+jest.mock("@/components/chat/ReportBlockSheet", () => "ReportBlockSheet");
 jest.mock("@/lib/riderChatApi", () => ({
   isDeliveryChatWith: (v: unknown) => v === "buyer" || v === "farmer",
   isChatClosed: (e: { closed?: boolean }) => e?.closed === true,
@@ -199,13 +201,33 @@ describe("delivery chat", () => {
     expect(texts(await render())).toContain(CLOSED);
   });
 
-  it("turns read-only when a send is refused because the delivery ended", async () => {
+  it("turns read-only when a send is refused, and the next poll says the delivery ended", async () => {
     mockSend.mockRejectedValue(conflict("This delivery has ended, so this chat is read-only."));
     const tree = await render();
+    mockList.mockResolvedValue({ messages: [], meta: { readOnly: true, unavailable: false, blockId: null } });
     await type(tree, "Hello");
     await pressSend(tree);
     expect(texts(tree)).not.toContain("Hello");
-    expect(texts(tree)).toContain("This delivery has ended, so this chat is read-only.");
+    expect(texts(tree)).toContain("You can't send messages in this chat.");
     expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+    await tick(2000);
+    expect(texts(tree)).toContain("This delivery has ended, so this chat is read-only.");
+  });
+
+  it("gives a blocked rider only a neutral note, and opens again after an unblock (APP-125)", async () => {
+    mockList.mockResolvedValue({ messages: [], meta: { readOnly: true, unavailable: true, blockId: null } });
+    const tree = await render();
+    expect(texts(tree)).toContain("You can't send messages in this chat.");
+    expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
+    mockList.mockResolvedValue({ messages: [], meta: { readOnly: false, unavailable: false, blockId: null } });
+    await tick(2000);
+    expect(input(tree)).toBeDefined();
+  });
+
+  it("keeps the chat open during a delivery in progress when the rider blocked the person (APP-125)", async () => {
+    mockList.mockResolvedValue({ messages: [], meta: { readOnly: false, unavailable: false, blockId: 31 } });
+    const tree = await render();
+    expect(texts(tree).join(" ")).toContain("You blocked this person. This chat closes when the delivery ends.");
+    expect(input(tree)).toBeDefined();
   });
 });

@@ -20,6 +20,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import ReportBlockSheet from "@/components/chat/ReportBlockSheet";
 import { showSaganaToast } from "@/components/ui/saganaToastConfig";
 import { IconTheme, MaterialIcons } from "@/constants/IconTheme";
 import { useUser } from "@/context/UserContext";
@@ -35,6 +36,7 @@ import {
   listMessages,
   openDeliveryChat,
   sendMessage,
+  type ChatMeta,
   type DeliveryChat,
   type DeliveryChatWith,
 } from "@/lib/riderChatApi";
@@ -76,7 +78,8 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
   const [load, setLoad] = useState<Load>(valid ? { kind: "loading" } : { kind: "failed" });
   const [attempt, setAttempt] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [readOnly, setReadOnly] = useState(false);
+  const [meta, setMeta] = useState<ChatMeta>({ readOnly: false, unavailable: false, blockId: null });
+  const [menuVisible, setMenuVisible] = useState(false);
   const [draft, setDraft] = useState("");
   const messagesRef = useRef(messages);
   const sendingRef = useRef(false);
@@ -99,10 +102,10 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
     (async () => {
       try {
         const opened = await openDeliveryChat(orderId, withWhom);
-        const { messages: list, meta } = await listMessages(opened.id);
+        const { messages: list, meta: fresh } = await listMessages(opened.id);
         if (cancelled) return;
         setMessages(mergeMessages([], list));
-        setReadOnly(opened.readOnly || meta.readOnly);
+        setMeta({ ...fresh, readOnly: opened.readOnly || fresh.readOnly });
         setLoad({ kind: "ready", chat: opened });
       } catch (e) {
         if (cancelled) return;
@@ -123,12 +126,12 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
   const poll = useCallback(async () => {
     if (!chat) return;
     try {
-      const { messages: fresh, meta } = await listMessages(
+      const { messages: fresh, meta: freshMeta } = await listMessages(
         chat.id,
         latestMessageId(messagesRef.current),
       );
       setMessages((prev) => mergeMessages(prev, fresh));
-      setReadOnly(meta.readOnly);
+      setMeta(freshMeta);
     } catch (e) {
       if (!isChatClosed(e)) throw e; // the poller backs off
       closeChat();
@@ -136,7 +139,8 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
   }, [chat, closeChat]);
 
   usePollWhileActive(poll, {
-    enabled: chat !== null && !readOnly,
+    // A blocked chat can open again, an ended one cannot.
+    enabled: chat !== null && (!meta.readOnly || meta.unavailable),
     intervalMs: CHAT_POLL_INTERVAL_MS,
     shouldSkip: () => sendingRef.current,
   });
@@ -160,7 +164,8 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
       if (isChatClosed(e)) {
         closeChat();
       } else if (conflictMessage(e) !== null) {
-        setReadOnly(true);
+        // The delivery ended or someone blocked; the neutral note fits both until the next poll says which.
+        setMeta((m) => ({ ...m, readOnly: true, unavailable: true }));
       } else {
         setDraft(body);
         showSaganaToast({ type: "error", text1: t("chat.sendFailed") });
@@ -219,6 +224,16 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
               <Text style={styles.headerName} numberOfLines={1}>{name}</Text>
               <Text style={styles.headerSub} numberOfLines={1}>{subtitle}</Text>
             </View>
+            {chat && (
+              <Pressable
+                style={styles.backButton}
+                onPress={() => setMenuVisible(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t("safety.menuTitle")}
+              >
+                <MaterialIcons name={IconTheme.moreVertical} size={22} color="#087434" />
+              </Pressable>
+            )}
           </View>
 
           {load.kind === "loading" && (
@@ -269,9 +284,17 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
                   </View>
                 }
               />
-              {readOnly ? (
-                <Text style={styles.readOnlyNote}>{t("chat.readOnly")}</Text>
-              ) : (
+              {meta.blockId && (meta.unavailable || !meta.readOnly) ? (
+                <Text style={styles.readOnlyNote}>
+                  {t(meta.readOnly ? "safety.youBlocked" : "safety.youBlockedOpen")}{" "}
+                  <Text style={styles.unblockLink} onPress={() => setMenuVisible(true)} accessibilityRole="button">
+                    {t("safety.unblockShort")}
+                  </Text>
+                </Text>
+              ) : meta.readOnly ? (
+                <Text style={styles.readOnlyNote}>{t(meta.unavailable ? "safety.unavailable" : "chat.readOnly")}</Text>
+              ) : null}
+              {meta.readOnly ? null : (
                 <View style={styles.inputRow}>
                   <TextInput
                     style={styles.input}
@@ -294,6 +317,14 @@ function Chat({ orderId, withWhom }: { orderId: number; withWhom: DeliveryChatWi
                   </Pressable>
                 </View>
               )}
+              <ReportBlockSheet
+                visible={menuVisible}
+                onClose={() => setMenuVisible(false)}
+                conversationId={chat.id}
+                blockId={meta.blockId}
+                // The next poll says whether the chat itself closed or opened again.
+                onBlockChange={(blockId) => setMeta((m) => ({ ...m, blockId }))}
+              />
             </>
           )}
         </KeyboardAvoidingView>

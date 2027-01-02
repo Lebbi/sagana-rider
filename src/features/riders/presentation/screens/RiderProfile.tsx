@@ -48,6 +48,7 @@ const ACCOUNT_ROWS: { label: TextKey; icon: keyof typeof MaterialIcons.glyphMap;
   { label: "account.changePassword", icon: IconTheme.lock, route: "/account/password" },
   { label: "profile.notifications", icon: IconTheme.bell },
   { label: "messages.myReports", icon: IconTheme.message, route: "/account/reports" },
+  { label: "safety.blockedPeople", icon: IconTheme.userX, route: "/account/blocked" },
 ];
 
 const VEHICLE_LABELS: Record<VehicleType, TextKey> = {
