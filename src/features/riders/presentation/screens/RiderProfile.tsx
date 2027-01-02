@@ -1,4 +1,5 @@
 import { stylesFactory } from "@/features/riders/presentation/styles/RiderProfile.styles";
+import { AppVersion } from "@/components/app/AppVersion";
 import { SaganaImage } from "@/components/ui/SaganaImage";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -551,6 +552,7 @@ export default function RiderProfile() {
               />
             </TouchableOpacity>
           </View>
+          <AppVersion />
         </ScrollView>
       </SafeAreaView>
 

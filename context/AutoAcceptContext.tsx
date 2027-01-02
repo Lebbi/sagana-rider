@@ -26,6 +26,7 @@
 
 import { fontFamily, fontWeight } from "@/constants/FontTheme";
 import { useColors } from "@/hooks/useColors";
+import { isUpdateScreenOpen } from "@/lib/appVersion";
 import { t, useT } from "@/lib/i18n";
 import { acceptOrder, getRiderOrders } from "@/lib/riderOrdersApi";
 import { handleApiError, handleApiSuccess } from "@/utils/errorHandler";
@@ -54,7 +55,7 @@ const COUNTDOWN_SECONDS = 10; // "Not now" abort window
 // ───────────────────────────────────────────────────────────────
 
 /** Statuses that mean the rider is mid-delivery (single-order model). */
-const ACTIVE_STATUSES = [
+export const ACTIVE_STATUSES = [
   "accepted",
   "to_pickup",
   "arrived_pickup",
@@ -252,7 +253,8 @@ export function AutoAcceptProvider({ children }: { children: ReactNode }) {
       phaseRef.current === "countdown" ||
       !settings.autoAcceptEnabled ||
       !settings.isOnline ||
-      appStateRef.current !== "active"
+      appStateRef.current !== "active" ||
+      isUpdateScreenOpen()
     ) {
       return;
     }
